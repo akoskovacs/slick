@@ -23,7 +23,7 @@
 #   DEPENDENCIES_TOKEN   secret: a token that can read the repositories
 #                        package.kex names, for as long as they are private
 #   KEX_IMAGE            variable, optional: the Kex toolchain image, when it
-#                        is not ghcr.io/kexhq/kex:0.4.0-rc.2
+#                        is not ghcr.io/kexhq/kex:0.4.0-rc.3
 name: CI
 
 on:
@@ -41,27 +41,27 @@ permissions:
   contents: read
 
 env:
-  KEX_IMAGE: ${{ vars.KEX_IMAGE || 'ghcr.io/kexhq/kex:0.4.0-rc.2' }}
+  KEX_IMAGE: ${{ vars.KEX_IMAGE || 'ghcr.io/kexhq/kex:0.4.0-rc.3' }}
 
 jobs:
   test:
     name: Build and specs
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     container:
-      image: ${{ vars.KEX_IMAGE || 'ghcr.io/kexhq/kex:0.4.0-rc.2' }}
+      image: ${{ vars.KEX_IMAGE || 'ghcr.io/kexhq/kex:0.4.0-rc.3' }}
     env:
-      # The precompiler is merged in Kex main but has not shipped in a toolchain
-      # image yet. Build that compiler here and make Tey and Kex use it.
-      TEY_KEX: ${{ github.workspace }}/.kex-source/build/kex
-      KEX: ${{ github.workspace }}/.kex-source/build/kex
-      KEX_STDLIB_DIR: ${{ github.workspace }}/.kex-source/src/stdlib
-      KEX_RUNTIME_DIR: ${{ github.workspace }}/.kex-source/build/runtime/beam
       TEY_CACHE: /github/home/.cache/tey
       # The SQLite ODBC driver by the name Debian registers it under: the
       # specs make their databases with it.
       SQLITE_DRIVER: SQLite3
       CHROME_PATH: /usr/bin/chromium
+      # The serving redesign (kexhq/kex#1023) is on Kex main but in no release
+      # yet: Tey runs the compiler built below from main.
+      TEY_KEX: ${{ github.workspace }}/.kex-source/build/kex
+      KEX: ${{ github.workspace }}/.kex-source/build/kex
+      KEX_STDLIB_DIR: ${{ github.workspace }}/.kex-source/src/stdlib
+      KEX_RUNTIME_DIR: ${{ github.workspace }}/.kex-source/build/runtime/beam
     steps:
       # procps: Shakespeare's supervisor watches its parent with `ps`, and
       # stops a stuck browser with `pkill`.
@@ -72,20 +72,16 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - name: Check out Kex with precompiled query and enum support
+      - name: Check out Kex
         uses: actions/checkout@v4
         with:
           repository: kexhq/kex
-          ref: e742a8f58d530409152d6cbf5df1d564a6412dec
+          ref: fb05f74967c887bda6f120695e655ec50d88fc00
           path: .kex-source
-
-      - name: Install Kex build dependencies
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends build-essential cmake libgmp-dev libpcre2-dev libreadline-dev libboost-context-dev libssl-dev erlang-dev
 
       - name: Build Kex compiler
         run: |
+          apt-get install -y --no-install-recommends build-essential cmake libgmp-dev libpcre2-dev libreadline-dev libboost-context-dev libssl-dev erlang-dev
           cmake -S .kex-source -B .kex-source/build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
           cmake --build .kex-source/build --parallel 2
 
@@ -126,7 +122,6 @@ jobs:
           metro_git="$(jq -r '.packages.metro.git' tey.lock)"
           metro_key="$(printf %s "$metro_git" | sha256sum | cut -d ' ' -f1)"
           metro_commit="$(jq -r '.packages.metro.commit' tey.lock)"
-          KEX="$GITHUB_WORKSPACE/.kex-source/build/kex" \
           HARMAT_ROOT="$cache/$harmat_key/$harmat_commit" \
           METRO_ROOT="$cache/$metro_key/$metro_commit" \
             sh script/check-precompiled-queries.sh
@@ -134,23 +129,24 @@ jobs:
   docker:
     name: Container on PostgreSQL
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       # docker-compose.yml hands this to the build as a secret.
       GITHUB_TOKEN: ${{ secrets.DEPENDENCIES_TOKEN }}
-      KEX_IMAGE: kex:ci
+      # The toolchain image built below, from the same Kex as the test job.
+      KEX_IMAGE: kex:serving
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check out Kex with precompiled query and enum support
+      - name: Check out Kex
         uses: actions/checkout@v4
         with:
           repository: kexhq/kex
-          ref: e742a8f58d530409152d6cbf5df1d564a6412dec
+          ref: fb05f74967c887bda6f120695e655ec50d88fc00
           path: .kex-source
 
       - name: Build the Kex toolchain image
-        run: docker build -f .kex-source/docker/Dockerfile -t kex:ci .kex-source
+        run: docker build -f .kex-source/docker/Dockerfile -t kex:serving .kex-source
 
       - name: Build the image
         run: docker compose build

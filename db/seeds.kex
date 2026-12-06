@@ -16,7 +16,7 @@ module DB.Seeds
 
 using App.Models.Conversation, only: [Conversation]
 using App.Models.Conversation, as: Conversation
-using Metro.Environment, only: [Environment, Development]
+using Metro.Environment, only: [Environment]
 using App.Models.Team, only: [Team, TeamId]
 using App.Models.User, only: [User]
 using App.Models.Ids, only: [UserId]
@@ -46,7 +46,7 @@ let BOTS = ["claude", "muse", "opencode"]
 # Plants an environment's seeds. What was planted, in words: nothing when it
 # was all there already.
 planted : Environment -> [String] or! String
-foul planted(Development) = demo()
+foul planted(Metro.Environment.Development) = demo()
 foul planted(environment) = Ok([])
 
 private do

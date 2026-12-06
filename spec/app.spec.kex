@@ -1,5 +1,4 @@
 using Metro.Live.Presence, only: [Presence]
-using Metro.Environment, only: [Development, Test, Production]
 using App.Live.Tab, only: [Tab]
 using App.Models.Conversation, only: [Conversation, Channel, PrivateChat]
 using App.Models.Conversation, as: Conversation
@@ -197,10 +196,10 @@ describe("Slick") do
 
   it("seeds development with somewhere to sign in, once, and nothing elsewhere") do
     with Harmat.Connection = fresh() do
-      Assert.equal(DB.Seeds.planted(Test), Ok([]))
-      Assert.equal(DB.Seeds.planted(Production), Ok([]))
-      Assert.equal(DB.Seeds.planted(Development).map(&.count), Ok(6))
-      Assert.equal(DB.Seeds.planted(Development), Ok([]))
+      Assert.equal(DB.Seeds.planted(Metro.Environment.Test), Ok([]))
+      Assert.equal(DB.Seeds.planted(Metro.Environment.Production), Ok([]))
+      Assert.equal(DB.Seeds.planted(Metro.Environment.Development).map(&.count), Ok(6))
+      Assert.equal(DB.Seeds.planted(Metro.Environment.Development), Ok([]))
 
       let token = App.Services.Authentication.signIn("ada@example.com", DB.Seeds.PASSWORD).try
       let ada : User = App.Services.Authentication.current(Just(token)).try
@@ -767,14 +766,14 @@ describe("User, deciding from grants") do
 
   it("seeds an explicit server administrator, including on an existing development database") do
     with Harmat.Connection = fresh() do
-      DB.Seeds.planted(Development).try
+      DB.Seeds.planted(Metro.Environment.Development).try
       let isAdmin = DB.Repositories.Users.credentials("admin@example.com").try
         .map { |pair| match pair do (admin, _) => admin.serverAdmin? end }
         .or(false)
       Assert.truthy(isAdmin)
 
       # Seeding again is safe and retains the server-wide grant.
-      DB.Seeds.planted(Development).try
+      DB.Seeds.planted(Metro.Environment.Development).try
       let isStillAdmin = DB.Repositories.Users.credentials("admin@example.com").try
         .map { |pair| match pair do (admin, _) => admin.serverAdmin? end }
         .or(false)
@@ -784,7 +783,7 @@ describe("User, deciding from grants") do
 
   it("lets a server administrator manage users in every organization") do
     with Harmat.Connection = fresh() do
-      DB.Seeds.planted(Development).try
+      DB.Seeds.planted(Metro.Environment.Development).try
       let adminToken = App.Services.Authentication.signIn("admin@example.com", DB.Seeds.PASSWORD).try
       let admin : User = App.Services.Authentication.current(Just(adminToken)).try
       let adaToken = App.Services.Authentication.signIn("ada@example.com", DB.Seeds.PASSWORD).try

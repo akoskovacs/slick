@@ -41,10 +41,10 @@ let GENERAL = "general"
 
 make Conversation do
   accessFrom : String -> ConversationAccess?
-  let accessFrom(text) = Type.of(Public).parse(text).optional
+  let accessFrom(text) = Type.of(Public).parse(text).to(Optional)
 
   botAccessFrom : String -> BotAccess?
-  let botAccessFrom(text) = Type.of(NoBots).parse(text).optional
+  let botAccessFrom(text) = Type.of(NoBots).parse(text).to(Optional)
 
   # The slug of the private chat between two people, whichever way round
   # they are given.
@@ -54,7 +54,7 @@ make Conversation do
   # The slug of the group chat between some people, in whatever order they
   # are given.
   gathering : [UserId] -> String
-  let gathering(people) = "&${people.uniq.sort.join(",")}"
+  let gathering(people) = "&${people.uniq.sortBy { |id| id.as(String) }.join(",")}"
 
   let channel? -> Bool = @kind == Channel
   let group? -> Bool = @kind == Group
