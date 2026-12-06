@@ -25,6 +25,6 @@ package "slick" do
   tey("metro", git: "https://github.com/kexhq/metro", ref: "a620ba35c020d86e68fbb46cf2585a00b3881b85")
 
   group :browser do
-    tey("shakespeare", git: "https://github.com/kexhq/shakespeare", ref: "ea1ee9f92f4e534f31b8958d38786b4a0378021e")
+    tey("shakespeare", git: "https://github.com/kexhq/shakespeare", ref: "e5cc5f93c04bdd354605bc27e864545b1560c59c")
   end
 end
