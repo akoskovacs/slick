@@ -98,20 +98,19 @@ let KEPT = 1000
 serving Bus do
   # Notes one thing that happened and tells every bot that may hear it,
   # forgetting any that have gone.
-  slot happened(event: Event) -> Void do
+  async slot happened(event: Event) do
     let numbered = Event { ...event, cursor: @cursor + 1 }
     let whole = @log + [numbered]
     let older = whole.count - KEPT
     new.cursor = numbered.cursor
     new.log = older > 0 then whole.drop(older) else whole
     new.seats = @seats.filter { |_, seat| !numbered.for?(seat.bot, seat.name, seat.organizations) || seat.socket.send(Text(numbered.told(seat))).ok? }
-    return new
   end
 
   # Seats a connected bot, and tells it where it stands: what has happened
   # since it last looked — `after` — while the bus still remembers that far,
   # and otherwise to start again. Whether the bot is starting again.
-  slot joined(id: String, bot: UserId, name: String, organizations: [OrganizationId], after: Integer, socket: Net.HTTP.WebSocket.Connection) -> Reply<Bool> do
+  slot joined(id: String, bot: UserId, name: String, organizations: [OrganizationId], after: Integer, socket: Net.HTTP.WebSocket.Connection) -> Bool do
     let seat = Seat { id: id, bot: bot, name: name, organizations: organizations, socket: socket }
     let current = @cursor
     let oldest = @log.first.map { |first| first.cursor }.or(1)
@@ -124,13 +123,12 @@ serving Bus do
       socket.send(Text("{\"kind\":\"ready\",\"cursor\":${current}}"))
     end
     new.seats = @seats.put(id, seat)
-    return { new, reply: again }
+    again
   end
 
   # Takes a seat away, when its bot has gone.
-  slot left(id: String) -> Void do
+  async slot left(id: String) do
     new.seats = @seats.delete(id)
-    return new
   end
 end
 
