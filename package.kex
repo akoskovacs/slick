@@ -21,10 +21,10 @@ package "slick" do
   command("console", run: "sh bin/console", description: "The application in Kex's REPL, on this database")
   command("odbc", run: "sh script/setup-odbc.sh db/odbc", description: "Build Erlang's ODBC port program into db/odbc, once")
 
-  tey("harmat", git: "https://github.com/kexhq/harmat", ref: "9c98b6cf58a08ec15973a4206a88c9ae96f696a5")
-  tey("metro", git: "https://github.com/kexhq/metro", ref: "e9967918a040d36d10626c479f53b309c875934e")
+  tey("harmat", git: "https://github.com/kexhq/harmat", ref: "b1d9b3d414004009ccd42f1316ab6292a676986e")
+  tey("metro", git: "https://github.com/kexhq/metro", ref: "a620ba35c020d86e68fbb46cf2585a00b3881b85")
 
   group :browser do
-    tey("shakespeare", git: "https://github.com/kexhq/shakespeare", ref: "ddb58d9c0c51f7112526535d280d12d0e24c3ac0")
+    tey("shakespeare", git: "https://github.com/kexhq/shakespeare", ref: "ea1ee9f92f4e534f31b8958d38786b4a0378021e")
   end
 end
