@@ -16,8 +16,8 @@ foul withSlickServer(people?: Bool, work: BrowserFixture -> Any) -> Void do
   let scratch = FS.Directory.createTemporary("slick-browser").or("")
   assert(!scratch.empty?, "test database directory should be created")
   let database = FS.Path.join(scratch, "slick.sqlite3")
-  let store = DB.Store.started(Config.Database.sqlite(database)).try
-  DB.Store.migrate(store).try
+  let Ok(store) = DB.Store.started(Config.Database.sqlite(database))
+  let Ok(_) = DB.Store.migrate(store)
 
   with Harmat.Connection = DB.Store.StoreConnection { store: store } do
     if people?
@@ -29,8 +29,9 @@ foul withSlickServer(people?: Bool, work: BrowserFixture -> Any) -> Void do
     let statuses = Process.spawn(Presence {})
     let probe = Config.Routes.routes(hub, events, statuses, [])
     let site = Config.Routes.routes(hub, events, statuses, probe.rootSegments)
-    let endpoint = Net.Socket.TCP.Endpoint.loopback(Net.Port.from(0).try)
-    let server = Net.HTTP.Server.start(endpoint, site.httpRouter).try
+    let Ok(anyPort) = Net.Port.from(0)
+    let endpoint = Net.Socket.TCP.Endpoint.loopback(anyPort)
+    let Ok(server) = Net.HTTP.Server.start(endpoint, site.httpRouter)
     let port = Net.HTTP.Server.localAddress(server).port.value
     let options = Shakespeare.Options {
       watch?: ENV.get("SHAKESPEARE_WATCH") == Just("1"),
@@ -44,7 +45,7 @@ foul withSlickServer(people?: Bool, work: BrowserFixture -> Any) -> Void do
     rescue |problem|
       Error("${problem}")
     end
-    Net.HTTP.Server.stop(server).try
+    let Ok(_) = Net.HTTP.Server.stop(server)
     FS.Directory.deleteAll(scratch)
     match outcome do
       Error(problem) => do
