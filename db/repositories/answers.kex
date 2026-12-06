@@ -14,12 +14,15 @@ using App.Models.Organization, only: [OrganizationId]
 using App.Models.Ids, only: [UserId]
 using App.Models.Answer, only: [Answer]
 
+# `Answer` alone, as a value, is also the prelude's `Reply` constructor
+# (kexhq/kex#1023), so a query names the record in full.
+
 # Every answer in a conversation.
 foul inConversation(conversationId: ConversationId) -> [Answer] or! String do
   return Database.select().from(DB.Schema.Answers.definition)
     .where(DB.Schema.Answers.conversationId == conversationId)
     .orderBy([:answered_at, :id])
-    .all(as: Answer)
+    .all(as: App.Models.Answer.Answer)
 end
 
 # Every answer, in an organization, to the forms somebody asked — a bot
@@ -29,7 +32,7 @@ foul askedBy(organizationId: OrganizationId, askerId: UserId) -> [Answer] or! St
     .where(DB.Schema.Answers.organizationId == organizationId)
     .where(DB.Schema.Answers.askerId == askerId)
     .orderBy([:answered_at, :id])
-    .all(as: Answer)
+    .all(as: App.Models.Answer.Answer)
 end
 
 # Records a person's answer to one form of a message. An earlier answer of

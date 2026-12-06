@@ -103,7 +103,7 @@ end
 # it among them — created the first time it is asked for. The same people
 # have one group chat, as two people have one private chat.
 foul findOrCreateGroup(organizationId: OrganizationId, people: [UserId], by: UserId) -> Conversation or! String do
-  let everyone = (people + [by]).uniq.sort
+  let everyone = (people + [by]).uniq.sortBy { |id| id.as(String) }
   let slug = "${organizationId}${Conversation.gathering(everyone)}"
   let existing = Database.select().from(DB.Schema.Conversations.definition)
     .where(DB.Schema.Conversations.slug == slug)

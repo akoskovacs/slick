@@ -116,7 +116,7 @@ let idForTeamOnConversation(teamId, conversationId) = idFor(TeamSubject, teamId.
 
 make Grant do
   roleFrom : String -> GrantRole?
-  let roleFrom(text) = Type.of(Admin).parse(text).optional
+  let roleFrom(text) = Type.of(Admin).parse(text).to(Optional)
 
   # The strongest role a person holds, directly or through one of their teams.
   roleFor : UserId -> [TeamId] -> [Grant] -> GrantRole?

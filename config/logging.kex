@@ -10,7 +10,6 @@
 # with NO_COLOR=1, or with --no-colors.
 module Config.Logging
 
-using Metro.Environment, only: [Development]
 
 # The logger `main.kex` installs as `Harmat.Logger` where it serves.
 queries : Harmat.Log.Console
@@ -25,7 +24,7 @@ private do
   # development when it says nothing.
   shown? : String -> Bool
   foul shown?(variable) do
-    let developing = Metro.Environment.current().map { |running| running == Development }.or(false)
+    let developing = Metro.Environment.current().map { |running| running == Metro.Environment.Development }.or(false)
     match ENV.get(variable).or("") do
       "on" => return true
       "off" => return false
