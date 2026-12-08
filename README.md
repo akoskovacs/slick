@@ -269,7 +269,8 @@ twice plants once. Only development has any.
 
 CI publishes Slick as `ghcr.io/akoskovacs/slick`: `latest` is the newest
 main, `sha-…` one commit of it, and a release tagged `v1.2.3` is `1.2.3` and
-`1.2`. It comes for amd64 and arm64. The quickstart is under Run it above;
+`1.2`. It comes for amd64 only for now (arm64 returns once a Kex
+release has the serving redesign). The quickstart is under Run it above;
 here is everything around it.
 
 ```sh
