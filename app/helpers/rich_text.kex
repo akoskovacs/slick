@@ -77,7 +77,7 @@ let html(body) = shown(body, "", [])
 # is read — not tags, and not what is inside `code` or `pre`.
 mentioned : String -> [String] -> [String] -> String
 let mentioned(markup, names, mine) do
-  let longestFirst = names.reject(&.empty?).uniq.sort { |one, other| one.chars.count > other.chars.count }
+  let longestFirst = names.reject(&.empty?).uniq.sortBy { |name| name.chars.count }.reverse
   let pieces = markup.split("<")
   let first = marked(pieces.first.or(""), longestFirst, mine)
   # Each piece is a tag and the text after it; `depth` is how many `code`

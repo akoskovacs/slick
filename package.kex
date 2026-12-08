@@ -22,7 +22,7 @@ package "slick" do
   command("odbc", run: "sh script/setup-odbc.sh db/odbc", description: "Build Erlang's ODBC port program into db/odbc, once")
 
   tey("harmat", git: "https://github.com/kexhq/harmat", ref: "b1d9b3d414004009ccd42f1316ab6292a676986e")
-  tey("metro", git: "https://github.com/kexhq/metro", ref: "a620ba35c020d86e68fbb46cf2585a00b3881b85")
+  tey("metro", git: "https://github.com/kexhq/metro", ref: "8b6dfdda877749351f393a4caab99cf29aaf7b17")
 
   group :browser do
     tey("shakespeare", git: "https://github.com/kexhq/shakespeare", ref: "e5cc5f93c04bdd354605bc27e864545b1560c59c")

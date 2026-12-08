@@ -98,7 +98,7 @@ let KEPT = 1000
 serving Bus do
   # Notes one thing that happened and tells every bot that may hear it,
   # forgetting any that have gone.
-  async slot happened(event: Event) do
+  foul async slot happened(event: Event) do
     let numbered = Event { ...event, cursor: @cursor + 1 }
     let whole = @log + [numbered]
     let older = whole.count - KEPT
@@ -110,7 +110,7 @@ serving Bus do
   # Seats a connected bot, and tells it where it stands: what has happened
   # since it last looked — `after` — while the bus still remembers that far,
   # and otherwise to start again. Whether the bot is starting again.
-  slot joined(id: String, bot: UserId, name: String, organizations: [OrganizationId], after: Integer, socket: Net.HTTP.WebSocket.Connection) -> Bool do
+  foul slot joined(id: String, bot: UserId, name: String, organizations: [OrganizationId], after: Integer, socket: Net.HTTP.WebSocket.Connection) -> Bool do
     let seat = Seat { id: id, bot: bot, name: name, organizations: organizations, socket: socket }
     let current = @cursor
     let oldest = @log.first.map(&.cursor).or(1)
