@@ -30,6 +30,8 @@ end
 # A message with its shortcodes turned into emoji. A name that is not known
 # is left as typed.
 let shown(body: String) -> String do
+  # Every shortcode starts with a colon; most text has none to look for.
+  return body if !body.contains?(":")
   KNOWN.reduce(body) do |text, entry|
     let (code, emoji) = entry
     text.replace(":${code}:", emoji)
