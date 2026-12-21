@@ -103,7 +103,7 @@ private do
       cabinet: App.Live.Files.cabinet(user, tab, conversation),
       commands: App.Live.Commands.available(user, conversation, people),
       invocations: DB.Repositories.Invocations.inConversation(conversation.id).or([]),
-      doing: doing.reject { |note| note.member == user.id }
+      doing: doing.reject { |note| note.member == user.id.as(String) }
     }
   end
 end
