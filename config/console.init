@@ -1,0 +1,5 @@
+# What `tey console` enters before its first prompt: what main.kex gives the
+# server, so a query in the console is logged and answered by this
+# environment's database (config/database.kex), as the application's are.
+/with Harmat.Logger = Config.Logging.queries()
+/with Harmat.Connection = DB.Store.StoreConnection { store: DB.Store.started(Config.Database.dsn.try).try }

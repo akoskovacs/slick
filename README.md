@@ -106,7 +106,7 @@ manage organizations across the server; Ada administers Acme.
 | `tey db:seed` | migrate, then plant what the environment's database starts with |
 | `tey db:create` | create the environment's SQLite database file |
 | `tey db:drop` | drop the environment's SQLite database file |
-| `tey console` | the application in Kex's REPL, its queries logged (`bin/console`) |
+| `tey console` | the application in Kex's REPL, its queries logged (`config/console.init`) |
 | `tey test` | the specs, apart from the browser's |
 | `tey test:browser` | the browser specs, in a headless Chrome |
 | `tey test:watch` | the browser specs in a visible Chrome, paced to watch |
