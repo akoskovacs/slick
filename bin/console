@@ -21,7 +21,9 @@ cd "$(dirname "$0")/.."
 # The Kex Tey runs: TEY_KEX, or the toolchain Tey has selected.
 kex=${TEY_KEX:-${TEY_HOME:-$HOME/.local/share/tey}/bin/kex}
 [ -x "$kex" ] || kex=$(command -v kex)
-roots=$(METRO_CONSOLE_KEX="$kex" TEY_KEX="$PWD/bin/console" tey run)
+# `--interpret`: on the BEAM, `tey run` starts what `tey build` built
+# without asking the compiler, so this file would never be asked.
+roots=$(METRO_CONSOLE_KEX="$kex" TEY_KEX="$PWD/bin/console" tey run --interpret)
 
 set --
 while IFS= read -r argument; do
@@ -33,6 +35,6 @@ done <<EOF
 $roots
 EOF
 
-exec "$kex" "$@" \
-  -e '/with Harmat.Logger = Config.Logging.queries()' \
-  -e '/with Harmat.Connection = DB.Store.StoreConnection { store: DB.Store.started(Config.Database.dsn.try).try }'
+# Its queries logged, and answered by this environment's database: the
+# `/with` lines in bin/console.init, entered before the first prompt.
+exec "$kex" "$@" --init bin/console.init
