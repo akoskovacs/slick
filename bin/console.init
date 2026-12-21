@@ -1,2 +1,0 @@
-/with Harmat.Logger = Config.Logging.queries()
-/with Harmat.Connection = DB.Store.StoreConnection { store: DB.Store.started(Config.Database.dsn.try).try }
