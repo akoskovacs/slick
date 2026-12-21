@@ -16,8 +16,8 @@ end
 record Attachment do
   id : AttachmentId
   userId : UserId
-  conversationId : ConversationId = ""
-  messageId : MessageId = ""
+  conversationId : ConversationId = "".as(ConversationId)
+  messageId : MessageId = "".as(MessageId)
   filename : String
   contentType : String
   byteSize : Integer

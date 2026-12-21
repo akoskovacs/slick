@@ -58,7 +58,7 @@ foul create(
   title: String,
   by: UserId,
   access: ConversationAccess = Public,
-  teamId: TeamId = "",
+  teamId: TeamId = "".as(TeamId),
   botAccess: BotAccess = Mentions
 ) -> Conversation or! String do
   let channel = Conversation {
@@ -91,7 +91,7 @@ foul create(
     let first = access == Private then [by] else []
     admit(channel.id, first).try
     # The team that owns the channel administers it, and so do its members.
-    if teamId != ""
+    if !teamId.empty?
         Grants.grant(Grant.teamOnConversation(teamId, channel.id, Grant.Admin)).try
     end
     Ok(Conversation { ...channel, participants: first })

@@ -36,7 +36,7 @@ foul counts(user, current, mine, marks, open, openThread) do
   let (channels, people, groups) = countsIn(user, current, marks, open, openThread)
   let others = mine.reject { |each| each.id == current.id }
   let elsewhere : {OrganizationId: Integer} = others.reduce({}) do |found, other|
-      let (theirChannels, theirPeople, theirGroups) = countsIn(user, other, marks, "", "")
+      let (theirChannels, theirPeople, theirGroups) = countsIn(user, other, marks, "".as(ConversationId), "".as(MessageId))
     found.put(other.id, sum(theirChannels) + sum(theirPeople) + sum(theirGroups))
   end
   return Unread {
@@ -54,8 +54,8 @@ end
 # for each when they are not looking.
 markRead : User -> [Reading] -> Conversation -> [Message] -> [Message] -> Bool -> (ConversationId, MessageId)
 foul markRead(user, marks, conversation, messages, thread, looking?) do
-  let nowhere : ConversationId = ""
-  let noThread : MessageId = ""
+  let nowhere : ConversationId = "".as(ConversationId)
+  let noThread : MessageId = "".as(MessageId)
   return (nowhere, noThread) if !looking?
 
   let threadId = thread.first.map(&.id).or("")

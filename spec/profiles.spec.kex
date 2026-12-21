@@ -85,7 +85,7 @@ describe("App.Live.Profiles, opening one") do
     with Harmat.Connection = fresh() do
       let world = populated()
       stepped(world, world.ada, Tab {}, [("event", "message-send"), ("body", "a thread")])
-      let general = world.ada.visible("", "").map(&.id).or("")
+      let general = world.ada.visible("".as(OrganizationId), "".as(ConversationId)).map(&.id).or("")
       let said : [App.Models.Message.Message] = DB.Repositories.Messages.latest(general, 1).or([])
       let id = said.first.map(&.id).or("")
       let profile = bobsProfile(world)
