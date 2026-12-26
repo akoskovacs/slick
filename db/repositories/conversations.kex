@@ -58,7 +58,7 @@ foul create(
   title: String,
   by: UserId,
   access: ConversationAccess = Public,
-  teamId: TeamId = "",
+  teamId: TeamId = "".as(TeamId),
   botAccess: BotAccess = Mentions
 ) -> Conversation or! String do
   let channel = Conversation {

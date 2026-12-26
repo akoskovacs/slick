@@ -109,12 +109,12 @@ end
 # Deletes a bot — this owner's own — and everything of it: what it could do,
 # what it was in, and the places it had been. Whether it was there to delete.
 foul removeBot(botId: UserId, owner: UserId) -> Bool or! String do
-  return removing(botId, owner, "")
+  return removing(botId, owner, "".as(OrganizationId))
 end
 
 # The same, for an organization's bot.
 foul removeOrganizationBot(botId: UserId, organizationId: OrganizationId) -> Bool or! String do
-  return removing(botId, "", organizationId)
+  return removing(botId, "".as(UserId), organizationId)
 end
 
 # Sets what somebody says about themselves; "" and "" takes it back.

@@ -92,7 +92,7 @@ end
 foul create(conversationId: ConversationId, userId: UserId, body: String, parent: MessageId) -> Message or! String do
   let moment = Metro.Clock.milliseconds()
   let message = Message {
-    id: "m${moment}-${Metro.Id.serial()}",
+    id: "m${moment}-${Metro.Id.serial()}".as(MessageId),
     conversationId: conversationId,
     userId: userId,
     body: body,

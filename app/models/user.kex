@@ -44,8 +44,8 @@ record User do
   kind : UserKind = Person
   # A bot belongs to a person or to an organization: one of these is set
   # on a bot, and neither on a person.
-  ownerId : UserId = ""
-  ownerOrganizationId : OrganizationId = ""
+  ownerId : UserId = "".as(UserId)
+  ownerOrganizationId : OrganizationId = "".as(OrganizationId)
   # What they say about themselves: an emoji and a few words, either or
   # both, or neither.
   statusEmoji : String = ""
@@ -73,7 +73,7 @@ end
 # The users who hold the server-wide administrator role, directly or
 # through an administrator team. Resolve them in batches for rosters.
 foul serverAdmins() -> [UserId] or! String do
-  let grants = Grants.over(Grant.ServerResource, "").try
+  let grants = Grants.over(Grant.ServerResource, "".as(GrantResourceId)).try
   let admins = grants.filter { |grant| grant.role == Grant.Admin }
   let direct = admins.into { |grant| grant.userId.map { |id| [id] }.or([]) }
   let teams = admins.into { |grant| grant.teamId.map { |id| [id.as(GrantResourceId)] }.or([]) }
@@ -103,7 +103,7 @@ make User do
 
   # The bots this person may manage in an organization: their own, plus
   # its bots when they administer it.
-  manageableBots : Organization -> [User]
+  manageableBots :> Organization -> [User]
   foul manageableBots(organization) do
     let own : [User] = Users.botsOf(@id).or([])
     if canManage?(organization.id)
@@ -125,7 +125,7 @@ make User do
     .or("the bot")
 
   # Creates an organization founded by this person, with its first channel.
-  createOrganization : String -> String -> Organization or! String
+  createOrganization :> String -> String -> Organization or! String
   foul createOrganization(name, slug) do
     Harmat.Database.transaction do
       let organization : Organization = Organizations.create(name, slug, @id).try
@@ -139,19 +139,19 @@ make User do
 
   # Makes a bot belonging to this person or to an organization. Returns its
   # token once; only its digest is kept in storage.
-  buildBot : OrganizationId -> String -> (User, String) or! String
+  buildBot :> OrganizationId -> String -> (User, String) or! String
   foul buildBot(organizationId, name) do
     let id = Metro.Id.generate(prefix: "b").as(UserId)
     let token = "${User.BOT_TOKEN_PREFIX}${Metro.Auth.Token.fresh()}"
     let bot = User {
       id: id, email: "${id}@bots.invalid", name: name, kind: Bot,
-      ownerId: organizationId.empty? then @id else "", ownerOrganizationId: organizationId
+      ownerId: organizationId.empty? then @id else "".as(UserId), ownerOrganizationId: organizationId
     }
     Users.createBot(bot, Metro.Auth.Token.digest(token)).map { |made| (made, token) }
   end
 
   # Replaces a bot's token; the old token stops working.
-  renewBotToken : OrganizationId -> UserId -> String or! String
+  renewBotToken :> OrganizationId -> UserId -> String or! String
   foul renewBotToken(organizationId, botId) do
     let token = "${User.BOT_TOKEN_PREFIX}${Metro.Auth.Token.fresh()}"
     let digest = Metro.Auth.Token.digest(token)
@@ -165,7 +165,7 @@ make User do
   end
 
   # Deletes one of this person's bots or one belonging to an organization.
-  removeBot : OrganizationId -> UserId -> Bool or! String
+  removeBot :> OrganizationId -> UserId -> Bool or! String
   foul removeBot(organizationId, botId) do
     let own = Users.removeBot(botId, @id).or(false)
     return Ok(true) if own
@@ -177,7 +177,7 @@ make User do
 
   # The strongest role held over a resource, directly or through the teams
   # this person belongs to; `None` when they hold none.
-  role : GrantResourceType -> GrantResourceId -> GrantRole?
+  role :> GrantResourceType -> GrantResourceId -> GrantRole?
   foul role(resourceType, resourceId) do
     return Just(Grant.Admin) if resourceType == Grant.OrganizationResource && @serverAdmin?
     let teams : [TeamId] = Grants.teamsOf(@id).or([])
@@ -252,7 +252,7 @@ make User do
 
   # Which of these conversations this person may read. Grants are fetched
   # once for each kind of resource, then used across all conversations.
-  readable : [Conversation] -> [Conversation]
+  readable :> [Conversation] -> [Conversation]
   foul readable(conversations) do
     return conversations if @serverAdmin?
     let teams : [TeamId] = Grants.teamsOf(@id).or([])
@@ -344,7 +344,7 @@ make User do
   # through a team.
   foul serverAdmin? -> Bool do
     let teams = Grants.teamsOf(@id).or([])
-    Grants.over(Grant.ServerResource, "").or([]).any? do |grant|
+    Grants.over(Grant.ServerResource, "".as(GrantResourceId)).or([]).any? do |grant|
       grant.role == Grant.Admin && (
         grant.userId == Just(@id) || grant.teamId.map { |teamId| teams.contains?(teamId) }.or(false)
       )
@@ -360,7 +360,7 @@ make User do
   end
 
   # One of their details, by its column; "" for no such column.
-  detail : UserDetail -> String
+  detail :> UserDetail -> String
   let detail(Name) = @name
   let detail(Nickname) = @nickname
   let detail(Title) = @title

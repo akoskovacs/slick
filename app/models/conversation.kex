@@ -20,14 +20,14 @@ record Conversation do
   slug : String = ""
   title : String = ""
   topic : String = ""
-  firstUser : UserId = ""
-  secondUser : UserId = ""
-  organizationId : OrganizationId = ""
+  firstUser : UserId = "".as(UserId)
+  secondUser : UserId = "".as(UserId)
+  organizationId : OrganizationId = "".as(OrganizationId)
   # "public" for a channel anyone in the organization may read; "private"
   # for one only its participants may — as a group chat always is.
   access : ConversationAccess = Public
   # The team that owns a channel; "" for none.
-  teamId : TeamId = ""
+  teamId : TeamId = "".as(TeamId)
   # How much of it its bots may read: "no_bots", "mentions" or "all_bots".
   botAccess : BotAccess = Mentions
   # Who may read a private channel or a group chat: its participants and,
@@ -40,20 +40,20 @@ end
 let GENERAL = "general"
 
 make Conversation do
-  accessFrom : String -> ConversationAccess?
+  accessFrom :> String -> ConversationAccess?
   let accessFrom(text) = Type.of(Public).parse(text).to(Optional)
 
-  botAccessFrom : String -> BotAccess?
+  botAccessFrom :> String -> BotAccess?
   let botAccessFrom(text) = Type.of(NoBots).parse(text).to(Optional)
 
   # The slug of the private chat between two people, whichever way round
   # they are given.
-  pairing : UserId -> UserId -> String
+  pairing :> UserId -> UserId -> String
   let pairing(one, other) = one <= other then "@${one}:${other}" else "@${other}:${one}"
 
   # The slug of the group chat between some people, in whatever order they
   # are given.
-  gathering : [UserId] -> String
+  gathering :> [UserId] -> String
   let gathering(people) = "&${people.uniq.sortBy { |id| id.as(String) }.join(",")}"
 
   let channel? -> Bool = @kind == Channel

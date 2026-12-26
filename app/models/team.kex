@@ -16,7 +16,7 @@ make TeamId do
 end
 record Team do
   id : TeamId
-  organizationId : OrganizationId = ""
+  organizationId : OrganizationId = "".as(OrganizationId)
   # What it is mentioned by, without the `@`: "design".
   handle : String = ""
   name : String = ""
@@ -36,7 +36,7 @@ let LONGEST_DESCRIPTION = 250
 make Team do
   # Whether a handle can be one: lower-case letters, digits and dashes,
   # starting with a letter.
-  handle? : String -> Bool
+  handle? :> String -> Bool
   let handle?(text) do
     let first = text.chars.first.map { |char| char.letter? && char.lower? }.or(false)
     let count = text.chars.count
@@ -46,7 +46,7 @@ make Team do
   end
 
   # The handle a name suggests: lower case, with dashes between its words.
-  handled : String -> String
+  handled :> String -> String
   let handled(name) do
     let words = name.trim.lowerCase.split(" ").map do |word|
       word.chars.filter { |char| char.lower? || char.digit? || "${char}" == "-" }.map { |char| "${char}" }.join("")

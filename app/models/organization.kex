@@ -22,7 +22,7 @@ end
 
 make Organization do
   # The address form of a name: its letters and digits, lower case.
-  slugged : String -> String
+  slugged :> String -> String
   let slugged(name) do
     let slug = name.trim.lowerCase.chars.filter { |char| char.lower? || char.digit? }
     return slug.map { |char| "${char}" }.join("")
@@ -33,7 +33,7 @@ make Organization do
     return true if Grants.organizationsOf(userId).or([]).contains?(@id)
 
     let teams = Grants.teamsOf(userId).or([])
-    return Grants.over(Grant.ServerResource, "").or([]).any? do |grant|
+    return Grants.over(Grant.ServerResource, "".as(GrantResourceId)).or([]).any? do |grant|
       grant.role == Grant.Admin && (
         grant.userId == Just(userId) || grant.teamId.map { |teamId| teams.contains?(teamId) }.or(false)
       )
