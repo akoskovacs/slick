@@ -23,7 +23,7 @@
 #   DEPENDENCIES_TOKEN   secret: a token that can read the repositories
 #                        package.kex names, for as long as they are private
 #   KEX_IMAGE            variable, optional: the Kex toolchain image, when it
-#                        is not ghcr.io/kexhq/kex:0.4.0-rc.5
+#                        is not ghcr.io/kexhq/kex:0.4.0-rc.8
 name: CI
 
 on:
@@ -41,7 +41,7 @@ permissions:
   contents: read
 
 env:
-  KEX_IMAGE: ${{ vars.KEX_IMAGE || 'ghcr.io/kexhq/kex:0.4.0-rc.5' }}
+  KEX_IMAGE: ${{ vars.KEX_IMAGE || 'ghcr.io/kexhq/kex:0.4.0-rc.8' }}
 
 jobs:
   test:
@@ -49,7 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     container:
-      image: ${{ vars.KEX_IMAGE || 'ghcr.io/kexhq/kex:0.4.0-rc.5' }}
+      image: ${{ vars.KEX_IMAGE || 'ghcr.io/kexhq/kex:0.4.0-rc.8' }}
     env:
       TEY_CACHE: /github/home/.cache/tey
       # The SQLite ODBC driver by the name Debian registers it under: the

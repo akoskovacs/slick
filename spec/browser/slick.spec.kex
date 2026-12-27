@@ -107,6 +107,7 @@ describe("Slick in a browser, signing in") do
         page.locator("input[name=password]").fill(PASSWORD).try
         page.locator("form.credentials button[type=submit]").click().try
         Shakespeare.expect(page.locator(".workspace")).toBeVisible()
+        Ok(())
       end
     end
   end
@@ -125,6 +126,7 @@ describe("Slick in a browser, signing in") do
         page.locator(".welcome button[type=submit]").click().try
         Shakespeare.expect(page.locator(".workspace")).toBeVisible()
         Shakespeare.expect(page.locator("button[title='New channel']")).toBeVisible()
+        Ok(())
       end
     end
   end
@@ -138,7 +140,7 @@ describe("Slick in a browser, signing in") do
         Shakespeare.expect(page.locator("form.credentials")).toBeVisible()
         page.goto("${fixture.base}/").try
         Shakespeare.expect(page.locator("form.credentials")).toBeVisible()
-        signIn(page, fixture.base, "bob@example.com").try
+        signIn(page, fixture.base, "bob@example.com")
       end
     end
   end
@@ -164,6 +166,7 @@ describe("Slick in a browser, messages") do
         Shakespeare.expect(page.locator("article.message .reactions .chip.own")).toBeVisible()
         page.locator("article.message .reactions .chip.own").click().try
         Shakespeare.expect(page.locator("article.message .reactions")).toHaveText("")
+        Ok(())
       end
     end
   end
@@ -184,6 +187,7 @@ describe("Slick in a browser, messages") do
         Shakespeare.expect(page.locator(".pane article.message .body")).toContainText("first line")
         Shakespeare.expect(page.locator(".pane article.message .body")).toContainText("second line")
         Shakespeare.expect(box).toHaveValue("")
+        Ok(())
       end
     end
   end
@@ -202,6 +206,7 @@ describe("Slick in a browser, messages") do
         box.write("can you look?").try
         box.press("Enter").try
         Shakespeare.expect(page.locator(".pane article.message .body")).toHaveText("@Eve can you look?")
+        Ok(())
       end
     end
   end
@@ -222,6 +227,7 @@ describe("Slick in a browser, messages") do
         Shakespeare.expect(page.locator(".pane button[data-event='view-files'][aria-pressed=true]")).toBeVisible()
         page.locator(".pane button[data-event='view-messages']").click().try
         Shakespeare.expect(page.locator(".pane .composer textarea[name=body]")).toBeVisible()
+        Ok(())
       end
     end
   end
@@ -246,6 +252,7 @@ describe("Slick in a browser, messages") do
         Shakespeare.expect(page.locator(".pane button.answers")).toBeVisible()
         page.locator(".pane button.answers").click().try
         Shakespeare.expect(page.locator(".thread article.message:last-of-type .body p")).toHaveText("An answer")
+        Ok(())
       end
     end
   end
@@ -274,6 +281,7 @@ describe("Slick in a browser, two people at once") do
         expectChimes(bob, 1)
         expectChimes(eve, 1)
         eve.close
+        Ok(())
       end
     end
   end
@@ -294,6 +302,7 @@ describe("Slick in a browser, two people at once") do
         Shakespeare.expect(eve.locator(".pane article.message .body")).toHaveText("psst")
         Shakespeare.expect(eve.locator(".sidebar .entries.people button.unread")).toHaveCount(0)
         eve.close
+        Ok(())
       end
     end
   end
@@ -317,6 +326,7 @@ describe("Slick in a browser, two people at once") do
         bob.getByRole("button", "Clear status").click().try
         Shakespeare.expect(eve.locator(".sidebar .entries.people button .emblem")).toHaveCount(0)
         eve.close
+        Ok(())
       end
     end
   end
@@ -339,6 +349,7 @@ describe("Slick in a browser, organizing") do
         page.locator("#invite-email").fill("mal@example.com").try
         page.getByRole("button", "Invite").click().try
         Shakespeare.expect(page.locator(".manage-people .problem")).toHaveText("Mallory is already in Acme Corp.")
+        Ok(())
       end
     end
   end
@@ -357,6 +368,7 @@ describe("Slick in a browser, organizing") do
         page.locator(".team .add-mate button[type=submit]").click().try
         Shakespeare.expect(page.locator(".team .mates button[title='Take Eve out of the team']")).toBeVisible()
         Shakespeare.expect(page.locator(".sidebar .entries button").withText("design")).toBeVisible()
+        Ok(())
       end
     end
   end

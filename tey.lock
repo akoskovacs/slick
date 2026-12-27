@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "workspace": {"members": {"slick": "."}, "manifest_fingerprint": "a9fed7281f08631df7a7d43b65d5a47a4532ffefdd949c7f58314a3756126dd8"},
-  "toolchain": {"kex": "0.4.0", "kex_requirement": ">= 0.4.0-rc.3", "otp": 29, "otp_requirement": ""},
+  "workspace": {"members": {"slick": "."}, "manifest_fingerprint": "e7b23e4a958a59139c5c0137a6bbaa801a58b45f4051b0691e4753da46c2e6d8"},
+  "toolchain": {"kex": "0.4.0", "kex_requirement": ">= 0.4.0-rc.8", "otp": 29, "otp_requirement": ""},
   "packages": {
     "harmat": {"version": "0.3.0", "source": "git", "git": "https://github.com/kexhq/harmat", "resolved": "2575e0bbabd76ecdcc775be30fbd0372d583a47d", "commit": "2575e0bbabd76ecdcc775be30fbd0372d583a47d", "subdir": ".", "path": "", "sha256": "4cc412fc7b57a93249e97513bbf3f51170ffa70bf6df8d8487acab3b98dff665", "groups": [], "dependencies": [], "plugins": {"harmat": "e814519349d9bc6158e6dea50d58aa87d068450254e48daca770411ef2de9949"}, "workspace": false},
     "metro": {"version": "0.1.0", "source": "git", "git": "https://github.com/kexhq/metro", "resolved": "25c277ecac14a9e2dc4bbf729ddb5a0b18d9d2ae", "commit": "25c277ecac14a9e2dc4bbf729ddb5a0b18d9d2ae", "subdir": ".", "path": "", "sha256": "b47c75ed617b15c9b723eee0609fde7894cd298c00e14ae06a67e04ef63e97ec", "groups": [], "dependencies": ["harmat"], "plugins": {"metro": "24dec164236925c6876de7909ea1933fcb7f57a699e725b6eb894bbfe90c51b8"}, "workspace": false},
