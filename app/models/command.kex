@@ -19,7 +19,7 @@ let MOST = 25
 make Command do
   # Whether a name can be a command: lower-case letters, digits and dashes,
   # starting with a letter.
-  named? : String -> Bool
+  named? :> String -> Bool
   let named?(name) do
     let first = name.chars.first.map { |char| char.letter? && char.lower? }.or(false)
     first && name.chars.count <= LONGEST_NAME && name.chars.all? do |char|

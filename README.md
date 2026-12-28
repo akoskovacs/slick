@@ -74,7 +74,7 @@ Docker below.
 
 ## Develop it
 
-With its sources, either Docker or a Kex 0.4.0-rc.5 toolchain or newer
+With its sources, either Docker or a Kex 0.4.0 toolchain or newer
 (the migration uses fixes first released there; see
 [the compatibility check](docs/kex-findings.md)). Harmat and Metro are
 pinned by release tag in `package.kex`, to their commits in `tey.lock`:
@@ -106,7 +106,7 @@ manage organizations across the server; Ada administers Acme.
 | `tey db:seed` | migrate, then plant what the environment's database starts with |
 | `tey db:create` | create the environment's SQLite database file |
 | `tey db:drop` | drop the environment's SQLite database file |
-| `tey console` | the application in Kex's REPL, its queries logged (`bin/console`) |
+| `tey console` | the application in Kex's REPL, its queries logged (`config/console.init`) |
 | `tey test` | the specs, apart from the browser's |
 | `tey test:browser` | the browser specs, in a headless Chrome |
 | `tey test:watch` | the browser specs in a visible Chrome, paced to watch |
@@ -327,7 +327,7 @@ image, with the ODBC drivers it reaches a database through.
 | Variable | |
 | --- | --- |
 | `POSTGRES_PASSWORD` | the database's password; set it anywhere but your own machine |
-| `KEX_IMAGE` | the Kex toolchain image to build on; `ghcr.io/kexhq/kex:0.4.0-rc.5` unless set |
+| `KEX_IMAGE` | the Kex toolchain image to build on; `ghcr.io/kexhq/kex:0.4.0` unless set |
 | `GITHUB_TOKEN` | fetches dependencies kept in private repositories, at build time only |
 
 ## CI

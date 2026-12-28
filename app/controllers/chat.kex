@@ -2,7 +2,7 @@
 module App.Controllers.Chat
 
 using Metro.WebRequest, only: [WebRequest]
-using Net.HTTP.WebSocket, only: [Connection, Text, CloseMessage]
+using Net.HTTP.WebSocket, only: [Connection, TextMessage, CloseMessage]
 using App.Controllers.Application, only: [hubFor, statusesFor, eventsFor, userFor, page]
 
 # The page, opened at the conversation its address names. The live view
@@ -47,7 +47,7 @@ rescue |error|
   # keeps showing it until the page is reloaded. A live view that dies
   # without a word leaves whoever is looking at a page that is just broken.
   IO.printError("slick: ${error}")
-  socket.send(Text("error\n${App.Controllers.Chat.shown(error)}"))
+  socket.send(TextMessage("error\n${App.Controllers.Chat.shown(error)}"))
   loop do
     match socket.receiveMessage do
       Ok(CloseMessage(_, _)) => break
