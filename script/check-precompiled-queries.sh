@@ -54,7 +54,7 @@ awk '
   active { print }
 ' "$core" > "$work/admit.core"
 if ! rg -q "'Harmat.Odbc.Statement'" "$work/admit.core" ||
-   ! rg -q "'created_at', CreatedAt" "$work/admit.core"; then
+   ! rg -q "'created_at' => CreatedAt" "$work/admit.core"; then
   echo 'session insert lacks precompiled SQL or its runtime values' >&2
   exit 1
 fi
