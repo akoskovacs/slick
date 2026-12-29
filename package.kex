@@ -1,5 +1,5 @@
 package "slick" do
-  version("0.2.0")
+  version("0.2.1")
   description("Slick")
   kex(">= 0.4.0")
 
@@ -23,8 +23,8 @@ package "slick" do
   command("test:watch", run: "SHAKESPEARE_WATCH=1 tey test spec/browser/slick.spec.kex", description: "Run the browser specs in a visible Chrome, paced, to watch them")
   command("odbc", run: "sh script/setup-odbc.sh db/odbc", description: "Build Erlang's ODBC port program into db/odbc, once")
 
-  tey("harmat", git: "https://github.com/kexhq/harmat", ref: "2575e0bbabd76ecdcc775be30fbd0372d583a47d")
-  tey("metro", git: "https://github.com/kexhq/metro", ref: "25c277ecac14a9e2dc4bbf729ddb5a0b18d9d2ae")
+  tey("harmat", git: "https://github.com/kexhq/harmat", tag: "v0.4.0")
+  tey("metro", git: "https://github.com/kexhq/metro", tag: "v0.2.0")
 
   group :browser do
     tey("shakespeare", git: "https://github.com/kexhq/shakespeare", ref: "f423113dfcc98b2372137a382657f750e006348e")
