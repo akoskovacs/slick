@@ -1,8 +1,10 @@
 using Spec.Support, only: [populated]
 
-# What `tey console` prints for these lines, entered in a console of their
-# own on a database with Spec.Support's world. A console of its own matters:
-# a line that uses a model's module makes the queries after it work.
+# What `tey console` prints for these lines, entered after those of
+# config/console.init, on a database with Spec.Support's world. Each call opens
+# a console of its own, since a line that uses a model's module makes the
+# queries after it work. The lines go in as a file: in CI (Linux, Erlang 27) a
+# console given them as its input saw none of them.
 foul entered(lines: [String]) -> String do
   let scratch = FS.Directory.createTemporary("slick-console").or("")
   assert(scratch != "", "test database directory should be created")
@@ -14,8 +16,9 @@ foul entered(lines: [String]) -> String do
   end
 
   let script = FS.Path.join(scratch, "lines")
-  FS.File.write(script, lines.join("\n") + "\n")
-  let ran = System.run("sh", ["-c", `DATABASE_DSN="$1" tey console < "$2" 2>&1`, "console", dsn, script], 90.second)
+  let boot = FS.File.read("config/console.init").or("")
+  FS.File.write(script, "${boot}\n${lines.join("\n")}\n")
+  let ran = System.run("sh", ["-c", `DATABASE_DSN="$1" tey console --init "$2" 2>&1 < /dev/null`, "console", dsn, script], 90.second)
   FS.Directory.deleteAll(scratch)
   match ran do
     Ok(result) => result.stdout
