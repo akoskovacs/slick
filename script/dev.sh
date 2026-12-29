@@ -1,10 +1,11 @@
 #!/bin/sh
-# Slick in development, with its bot: the server, then the one bot that
+# Slick in development: the server, and when asked for, the one bot that
 # asks whichever AI it is told to, once the server answers. Ctrl-C stops
 # all of them.
 #
 #   tey dev
-#   HOST=0.0.0.0 PORT=4001 BOT_OPERATORS=u1791… tey dev
+#   HOST=0.0.0.0 PORT=4001 tey dev
+#   SLICK_BOT_DIR=~/slick-ai-bot BOT_OPERATORS=u1791… tey dev
 #
 # The server prints as `tey server` does, its queries in color. The bot's
 # lines start with its name. When its folder is not there it is skipped.
@@ -13,7 +14,8 @@
 #   BOT_OPERATORS       the Slick ids of the people who may allow the bot's
 #                       tools, and choose what each conversation asks; none
 #                       unless set
-#   SLICK_BOT_DIR       the bot; ../slick-ai-bot unless set
+#   SLICK_BOT_DIR       a checkout of slick-ai-bot, wherever it is; no
+#                       bot is built or run unless set
 #   BOT_TOKEN           the bot's token; the development `claude` bot's
 #                       unless set (the one `tey db:seed` plants)
 #
@@ -24,7 +26,7 @@ cd "$(dirname "$0")/.."
 
 port="${PORT:-4000}"
 url="http://127.0.0.1:${port}"
-bot_dir="${SLICK_BOT_DIR:-../slick-ai-bot}"
+bot_dir="${SLICK_BOT_DIR:-}"
 operators="${BOT_OPERATORS:-}"
 
 # Stopping takes down everything started here, and everything under it:
@@ -45,6 +47,11 @@ trap stop INT TERM EXIT
 # The server writes straight to the terminal, so its colors stay.
 tey server &
 children="$children $!"
+
+if [ -z "$bot_dir" ]; then
+  wait
+  exit 0
+fi
 
 printf 'Waiting for Slick on %s…\n' "$url"
 until curl -s -o /dev/null "$url/signin"; do
