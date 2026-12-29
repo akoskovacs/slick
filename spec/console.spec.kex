@@ -1,0 +1,54 @@
+using Spec.Support, only: [populated]
+
+# What `tey console` prints for these lines, entered after those of
+# config/console.init, on a database with Spec.Support's world. Each call opens
+# a console of its own, since a line that uses a model's module makes the
+# queries after it work. The lines go in as a file: in CI (Linux, Erlang 27) a
+# console given them as its input saw none of them.
+foul entered(lines: [String]) -> String do
+  let scratch = FS.Directory.createTemporary("slick-console").or("")
+  assert(scratch != "", "test database directory should be created")
+  let dsn = Config.Database.sqlite(FS.Path.join(scratch, "slick.sqlite3"))
+  let Ok(store) = DB.Store.started(dsn)
+  let Ok(_) = DB.Store.migrate(store)
+  with Harmat.Connection = DB.Store.StoreConnection { store: store } do
+    populated()
+  end
+
+  let script = FS.Path.join(scratch, "lines")
+  let boot = FS.File.read("config/console.init").or("")
+  FS.File.write(script, "${boot}\n${lines.join("\n")}\n")
+  let ran = System.run("sh", ["-c", `DATABASE_DSN="$1" tey console --init "$2" 2>&1 < /dev/null`, "console", dsn, script], 90.second)
+  FS.Directory.deleteAll(scratch)
+  match ran do
+    Ok(result) => result.stdout
+    Error(why) => why
+  end
+end
+
+describe("tey console") do
+  it("reads organizations as its first query") do
+    let shown = entered(["DB.Repositories.Organizations.all"])
+    assert(shown.contains?(`name: "Acme Corp"`), shown)
+    assert(shown.contains?(`name: "Other"`), shown)
+  end
+
+  it("reads one organization, or none") do
+    let shown = entered([
+      `DB.Repositories.Organizations.findBySlug("acmecorp")`,
+      `DB.Repositories.Organizations.findBySlug("nobody")`
+    ])
+    assert(shown.contains?("=> Ok(Just(App.Models.Organization.Organization {"), shown)
+    assert(shown.contains?("=> Ok(None)"), shown)
+  end
+
+  it("reads people as its first query") do
+    let shown = entered(["DB.Repositories.Users.everyone.map { |users| users.map(&.name) }"])
+    assert(shown.contains?(`=> Ok(["Ada", "Bob", "Eve", "Mallory"])`), shown)
+  end
+
+  it("reads the channels of each organization") do
+    let shown = entered(["DB.Repositories.Organizations.all.try.map { |one| DB.Repositories.Conversations.channels(one.id).map { |channels| channels.map(&.title) } }"])
+    assert(shown.contains?(`Ok(["general"])`), shown)
+  end
+end
