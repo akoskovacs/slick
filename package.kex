@@ -13,7 +13,7 @@ package "slick" do
   console(init: "config/console.init")
 
   command("server", run: "tey run server", description: "Migrate, then serve on http://localhost:4000")
-  command("dev", run: "sh script/dev.sh", description: "Serve, with the slick-ai-bot beside it")
+  command("dev", run: "sh script/dev.sh", description: "Serve, with the bot in SLICK_BOT_DIR beside it when set")
   command("db:migrate", run: "tey run migrate", description: "Run the migrations this database has not run")
   command("db:rollback", run: "tey run rollback", description: "Undo the newest migration (or the newest N)")
   command("db:seed", run: "tey run seed", description: "Migrate, then plant what a new database starts with")

@@ -111,7 +111,7 @@ manage organizations across the server; Ada administers Acme.
 | `tey test:browser` | the browser specs, in a headless Chrome |
 | `tey test:watch` | the browser specs in a visible Chrome, paced to watch |
 | `tey odbc` | build Erlang's ODBC port program into `db/odbc`, once |
-| `tey dev` | the server, then the bot beside it — [slick-ai-bot](../slick-ai-bot) — once it answers; Ctrl-C stops all of them |
+| `tey dev` | the server, and the bot in `SLICK_BOT_DIR` beside it when that is set; Ctrl-C stops all of them |
 
 The browser specs use Chrome and a temporary SQLite database. With the
 dependencies and ODBC port program set up as above, run them with:
@@ -132,11 +132,12 @@ pressed in the terminal.
  `tey dev` (script/dev.sh) takes `HOST` and `PORT` as `tey server` does, and
  `BOT_OPERATORS`, the Slick ids of the people who may allow the bot's tools
  and choose what each conversation asks. The bot uses its development token
- — `tey db:seed` plants one — unless `BOT_TOKEN` says otherwise, and is skipped
- when its folder (`SLICK_BOT_DIR`) is not there.
+ — `tey db:seed` plants one — unless `BOT_TOKEN` says otherwise. No bot is
+ built or run unless `SLICK_BOT_DIR` is set to a slick-ai-bot checkout,
+ which can be anywhere.
 
 The development seed creates `claude`, `muse`, and `opencode` identities.
-`tey dev` starts one bot, using the `claude` identity; the other identities
+With `SLICK_BOT_DIR` set, `tey dev` starts one bot, using the `claude` identity; the other identities
 need their own bot processes. Its default provider is Muse; for example,
 `PROVIDERS=opencode tey dev` makes that bot use OpenCode instead.
 
