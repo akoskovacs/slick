@@ -96,7 +96,7 @@ describe("App.Live.Messages, answering a form") do
       let bobs = shown(world, world.bob, Tab {})
       Assert.truthy(bobs.contains?("<li class=\"response\"><strong>Ada</strong> <span>soup</span></li>"))
       Assert.falsy(bobs.contains?("<p>Lunch: soup</p>"))
-      Assert.truthy(shown(world, world.ada, Tab {}).contains?("<li class=\"response mine\"><strong>Ada</strong> <span>soup</span></li>"))
+      Assert.truthy(shown(world, world.ada, Tab {}).contains?("<strong>soup</strong> <span class=\"by\">by Ada</span>"))
     end
   end
 
