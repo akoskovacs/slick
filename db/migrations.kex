@@ -28,7 +28,8 @@
 #   db/migrate/N0026_count_moments.kex
 #   db/migrate/N0027_create_invitations.kex
 #   db/migrate/N0028_add_suspensions.kex
-#   db/migrate/N0029_create_settings.kex          ← head
+#   db/migrate/N0029_create_settings.kex
+#   db/migrate/N0030_name_channel_managers.kex    ← head
 #
 # `N0001` is "number 1": the number keeps the folder in order, and the next
 # migration takes the next one. What decides the order a database runs them
@@ -83,5 +84,6 @@ let all -> [Migration] = [
   DB.Migrate.N0026CountMoments.change,
   DB.Migrate.N0027CreateInvitations.change,
   DB.Migrate.N0028AddSuspensions.change,
-  DB.Migrate.N0029CreateSettings.change
+  DB.Migrate.N0029CreateSettings.change,
+  DB.Migrate.N0030NameChannelManagers.change
 ]

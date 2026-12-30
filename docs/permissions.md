@@ -76,7 +76,8 @@ Examples:
 | `grant(alice, organization:acme, member)` | Alice is an Acme member |
 | `grant(alice, organization:acme, read-only)` | Alice reads Acme, writes nothing |
 | `grant(alice, conversation:#random, member)` | Alice is in the private channel |
-| `grant(@design, conversation:#brand, admin)` | the @design team owns #brand |
+| `grant(@design, conversation:#brand, member)` | the @design team owns #brand, and takes part in it |
+| `grant(alice, conversation:#brand, admin)` | Alice created #brand, and manages it |
 | `grant(alice, team:@design, member)` | Alice is in @design |
 
 ## Roles and what they allow
@@ -117,6 +118,11 @@ Notes and deliberate choices:
 - The **first server admin** is whoever registers first. A server without
   one appoints, as it starts, the creator of its oldest organization who
   still administers it.
+- A **channel** is in an organization, and may be owned by one team of it.
+  Its creator manages it, and chooses who else does under its settings; so
+  do the organization's admins. Owning it gives a team's members a part in
+  it, not its management. `#general` is managed by
+  the organization's admins alone.
 - **Teams** can own private channels, so who is in one is an admin's to say.
   Anybody may leave.
 - A **private chat or group chat** is for the people in it alone. No role

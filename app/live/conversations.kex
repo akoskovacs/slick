@@ -141,7 +141,7 @@ foul addPeople(user, tab, picked) do
     Just(conversation) => do
       return unchanged(tab.closed) if !conversation.channel? || conversation.public?
       if !user.canAdminister?(conversation)
-        return refused(tab, App.Live.Tab.AdmitDialog, "Only an administrator of this channel or of the organization can add people.")
+        return refused(tab, App.Live.Tab.AdmitDialog, "Only a manager of this channel or an administrator of the organization can add people.")
       end
 
       let newcomers = picked.uniq.filter do |id|
@@ -187,7 +187,7 @@ foul configure(user, tab, access, teamId, botAccess) do
     Just(conversation) => do
       return unchanged(tab) if !conversation.channel?
       if !user.canAdminister?(conversation)
-        return unchanged(inSettings(tab, "Only an administrator of this channel or of the organization can change its settings."))
+        return unchanged(inSettings(tab, "Only a manager of this channel or an administrator of the organization can change its settings."))
       end
       if !teamId.empty? && teamId != conversation.teamId
         let owner : Team? = match Teams.find(teamId) do
@@ -209,6 +209,33 @@ foul configure(user, tab, access, teamId, botAccess) do
   end
 end
 
+# Makes somebody of the organization a manager of the channel the tab shows.
+foul appoint(user: User, tab: Tab, id: UserId) -> Outcome do
+  managing(user, tab) do |channel|
+    let known? = match DB.Repositories.Users.find(id) do
+      Ok(Just(person)) => !person.bot? && Memberships.member?(channel.organizationId, id)
+      _                => false
+    end
+    return unchanged(inSettings(tab, "Pick somebody in the organization.")) if !known?
+
+    settled(tab, DB.Repositories.Conversations.appoint(channel, id))
+  end
+end
+
+# Takes the management of the channel the tab shows back from somebody. Its
+# last manager keeps it, unless an administrator of the organization says so.
+foul dismiss(user: User, tab: Tab, id: UserId) -> Outcome do
+  managing(user, tab) do |channel|
+    let managers : [UserId] = DB.Repositories.Conversations.managers(channel.id).or([])
+    return unchanged(tab) if !managers.contains?(id)
+    if managers.count == 1 && !user.canManage?(channel.organizationId)
+      return unchanged(inSettings(tab, "A channel needs a manager. Choose another one first."))
+    end
+
+    settled(tab, DB.Repositories.Conversations.dismiss(channel, id))
+  end
+end
+
 # What this part answers, of the events config/live.kex routes to it, by
 # their whole names; any other does nothing.
 on : String -> Event -> Outcome
@@ -223,6 +250,8 @@ foul on("channel-create", event) do
   end
 end
 foul on("channel-add", event) = addPeople(event.user, event.tab, event.picked("person").map { |id| id.as(UserId) })
+foul on("channel-appoint", event) = appoint(event.user, event.tab, event.given("person").as(UserId))
+foul on("channel-dismiss", event) = dismiss(event.user, event.tab, event.given("user").as(UserId))
 foul on("channel-configure", event) do
   match Conversation.accessFrom(event.given("access")) do
     None => unchanged(inSettings(event.tab, "Pick who may read it."))
@@ -246,6 +275,27 @@ foul on("topic-set", event) = setTopic(event.user, event.tab, event.typed("topic
 foul on(_, event) = unchanged(event.tab)
 
 private do
+  # Does `work` on the channel the tab shows, for somebody who manages it.
+  foul managing(user: User, tab: Tab, work: Conversation -> Outcome) -> Outcome do
+    match user.visible(tab.organization, tab.conversation) do
+      Just(channel) when channel.channel? => do
+        if !user.canAdminister?(channel)
+          return unchanged(inSettings(tab, "Only a manager of this channel or an administrator of the organization can change who manages it."))
+        end
+        work(channel)
+      end
+      _                                   => unchanged(tab)
+    end
+  end
+
+  # The settings again, with what came of a change to them.
+  foul settled(tab: Tab, outcome: Void or! String) -> Outcome do
+    match outcome do
+      Ok(_)         => changed(inSettings(tab, ""))
+      Error(reason) => unchanged(inSettings(tab, reason))
+    end
+  end
+
   # A tab showing a conversation, and nothing else.
   at : OrganizationId -> ConversationId -> Tab
   let at(organization, conversation) do

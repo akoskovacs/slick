@@ -88,6 +88,37 @@ describe("App.Live.Teams, who is in one") do
     end
   end
 
+  it("lets its members take part in a channel it owns, and not manage it") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let design = createDesign(world)
+      stepped(world, world.ada, design, [("event", "team-add"), ("person", world.bob.id.as(String))])
+      stepped(world, world.ada, design, [("event", "team-add"), ("person", world.eve.id.as(String))])
+      let team = design.team.as(String)
+      # Bob is no administrator of the organization, and makes the channel.
+      let (crew, _) = stepped(world, world.bob, Tab {}, [("event", "channel-create"), ("title", "crew-only"), ("access", "private"), ("team", team)])
+      let settings = [("event", "channel-configure"), ("access", "public"), ("bot-access", "all_bots"), ("team", team)]
+
+      let (_, said) = stepped(world, world.eve, crew, [("event", "message-send"), ("body", "hello")])
+      Assert.truthy(said)
+      let (refused, changed) = stepped(world, world.eve, crew, settings)
+      Assert.falsy(changed)
+      Assert.truthy(refused.failure.contains?("Only a manager of this channel"))
+
+      let (_, byBob) = stepped(world, world.bob, crew, settings)
+      Assert.truthy(byBob)
+      let (_, byAda) = stepped(world, world.ada, crew, settings)
+      Assert.truthy(byAda)
+
+      # Given to a team later, it is no different.
+      let (open, _) = stepped(world, world.bob, Tab {}, [("event", "channel-create"), ("title", "open"), ("access", "public")])
+      let (_, given) = stepped(world, world.bob, open, settings)
+      Assert.truthy(given)
+      let (_, byEve) = stepped(world, world.eve, open, settings)
+      Assert.falsy(byEve)
+    end
+  end
+
   it("is an administrator's to make and to change, and anybody's to leave") do
     with Harmat.Connection = fresh() do
       let world = populated()

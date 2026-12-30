@@ -29,11 +29,20 @@ record Mate do
   action : String
   subject : String
   badged : String = ""
-  removable? : Bool = false
+  # The event that takes it off the list, and what its button says; "" when
+  # it stays.
+  removal : String = ""
+  removing : String = ""
 end
 
 let teamPartial = Template.html(Kex.embed("_team.html.ket"))
 let matePartial = Template.html(Kex.embed("_mate.html.ket"))
+
+# Somebody to pick from a list.
+let optionFor(person: User) -> String do
+  let id = Template.escapeHtml(person.id.as(String))
+  "<option value=\"${id}\">${Template.escapeHtml(person.shown)}</option>"
+end
 
 # The team a tab has open, if it is one of the organization's: who is in
 # it, the channels it owns that this person may read, and — unless a sync
@@ -51,7 +60,8 @@ let pane(tab, user, sidebar) do
             action: "profile-open",
             subject: "user",
             badged: person.bot? then "BOT" else "",
-            removable?: !team.managed? && sidebar.administrator
+            removal: !team.managed? && sidebar.administrator then "team-remove" else "",
+            removing: "Take ${person.shown} out of the team"
           })]
         end.or([])
       end
@@ -67,10 +77,7 @@ let pane(tab, user, sidebar) do
         end
       let candidates = sidebar.people
         .reject { |person| team.includes?(person.id) }
-        .map do |person|
-          let id = Template.escapeHtml(person.id.as(String))
-          "<option value=\"${id}\">${Template.escapeHtml(person.shown)}</option>"
-        end
+        .map { |person| optionFor(person) }
       let count = team.members.count
       teamPartial(
         Crew {

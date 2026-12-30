@@ -33,7 +33,9 @@ record Room do
   channel? : Bool = false
   # The slash commands used here, oldest first: shown where they happened.
   invocations : [Invocation] = []
-  administrator : Bool = false
+  # Whether the viewer manages the conversation, and who else does by name.
+  manageable? : Bool = false
+  managers : [UserId] = []
 end
 
 # One message.
