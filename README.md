@@ -333,8 +333,8 @@ image, with the ODBC drivers it reaches a database through.
 
 ## CI
 
-`.github/workflows/ci.yml` builds Slick and runs its specs in the Kex
-toolchain image, then builds the Docker image, starts it beside PostgreSQL
+`.github/workflows/ci.yml` builds Slick and runs its specs on the Kex
+that [setup-tey](https://github.com/kexhq/setup-tey) installs, and builds the Docker image, starts it beside PostgreSQL
 and uses it from outside with `script/smoke.sh` — before and after a
 restart, so that what was stored is seen to be still there. When both pass
 on main, or on a tag like `v1.2.3`, it publishes the image.
