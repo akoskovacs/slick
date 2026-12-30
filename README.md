@@ -14,7 +14,7 @@ client-side application: the browser shows markup and sends events.
 ## What it does
 
 - **Organizations.** Each has its own channels and people. Whoever creates
-  one is its first member and administrator. An administrator adds people by
+  one is its first member and organization administrator, who adds people by
   the email they registered with, or makes a link under Manage people, with
   words to paste into an email: whoever opens it within seven days makes an
   account, or signs in, and is in. Slick sends no email itself.
@@ -66,8 +66,10 @@ client-side application: the browser shows markup and sends events.
   every bot and its token. Settings there say who can make an
   account and who can create an organization: unless changed, people with an
   invitation link, and server administrators. The first account and the first
-  organization of a new server are anyone's. `tey admin <email>` makes the
-  first one.
+  organization of a new server are anyone's, and the first account is its
+  server administrator: register before giving out the address. A server
+  that had people before there was such a role gets one as it starts, whoever
+  created its oldest organization, and its log says who.
 
 The search box in the top bar is not wired to anything yet.
 
@@ -117,7 +119,7 @@ manage organizations across the server; Ada administers Acme.
 | `tey db:migrate` | run the migrations this database has not run |
 | `tey db:rollback` | undo the newest migration; `tey db:rollback 3` undoes three |
 | `tey db:seed` | migrate, then plant what the environment's database starts with |
-| `tey admin <email>` | make a registered account a server administrator |
+| `tey admin <email>` | in development: make a registered account a server administrator |
 | `tey db:create` | create the environment's SQLite database file |
 | `tey db:drop` | drop the environment's SQLite database file |
 | `tey console` | the application in Kex's REPL, its queries logged (`config/console.init`) |
@@ -292,7 +294,6 @@ docker compose -f docker-compose.image.yml pull              # a newer image…
 docker compose -f docker-compose.image.yml up --detach       # …and onto it
 docker compose -f docker-compose.image.yml logs --follow app
 docker compose -f docker-compose.image.yml run --rm app db:rollback
-docker compose -f docker-compose.image.yml run --rm app admin you@example.com   # the first administrator
 docker compose -f docker-compose.image.yml down              # stop; the data stays
 ```
 

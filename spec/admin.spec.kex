@@ -2,6 +2,7 @@ using App.Models.Grant, as: Grant
 using App.Models.Ids, only: [UserId]
 using App.Models.User, as: User
 using App.Models.User, only: [User]
+using App.Services.Administration, as: Administration
 using App.Services.Authentication, as: Authentication
 using App.Views.Admin, as: Admin
 using Metro.WebRequest, only: [WebRequest, build]
@@ -243,6 +244,47 @@ foul runAdmin(dsn: String, email: String) -> String do
   end
 end
 
+describe("The first server administrator") do
+  it("is whoever registers first, and nobody after them") do
+    with Harmat.Connection = fresh() do
+      let form = { |name: String| "name=${name}&email=${name}%40example.com&password=correct+horse&password_confirmation=correct+horse" }
+      Assert.equal(submit("", "/register", form("ada")).code, 303)
+      let session = Authentication.signIn("ada@example.com", "correct horse").or("")
+      Assert.equal(visit(session, "/admin").code, 200)
+      Assert.truthy(text(visit(session, "/")).contains?("href=\"/admin\""))
+
+      let zed = registered("Zed", "zed@example.com")
+      Assert.falsy(zed.serverAdmin?)
+    end
+  end
+
+  it("is the founder of the oldest organization, on a server that had none") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      Assert.equal(User.serverAdmins, Ok([]))
+      Assert.equal(Administration.appointFounder.map { |who| who.map(&.id) }, Ok(Just(world.ada.id)))
+      Assert.equal(User.serverAdmins, Ok([world.ada.id]))
+      # Only while there is none.
+      Assert.equal(Administration.appointFounder, Ok(None))
+    end
+  end
+
+  it("is not a founder who is suspended or no longer administers it") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let Ok(_) = DB.Repositories.Grants.grant(Grant.userOnOrganization(world.ada.id, world.acme.organization, Grant.Member))
+      Assert.equal(Administration.appointFounder.map { |who| who.map(&.id) }, Ok(Just(world.mal.id)))
+    end
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let Ok(_) = DB.Repositories.Users.setSuspension(world.ada.id, 1)
+      let Ok(_) = DB.Repositories.Users.setSuspension(world.mal.id, 1)
+      Assert.equal(Administration.appointFounder, Ok(None))
+      Assert.equal(User.serverAdmins, Ok([]))
+    end
+  end
+end
+
 describe("tey admin") do
   it("makes a registered account a server administrator, and nobody else") do
     let scratch = FS.Directory.createTemporary("slick-admin").or("")
@@ -251,14 +293,15 @@ describe("tey admin") do
     let Ok(store) = Config.Database.openAt(dsn)
     let Ok(_) = store.migrate
     with Harmat.Connection = store do
+      let ada = registered("Ada", "ada@example.com")
       let bob = registered("Bob", "bob@example.com")
       let missing = runAdmin(dsn, "zed@example.com")
       Assert.truthy(missing.contains?("There is no account with the email \"zed@example.com\""))
-      Assert.equal(User.serverAdmins, Ok([]))
+      Assert.equal(User.serverAdmins, Ok([ada.id]))
 
       let made = runAdmin(dsn, "Bob@Example.com")
       assert(made.contains?("bob@example.com is a server administrator."), made)
-      Assert.equal(User.serverAdmins, Ok([bob.id]))
+      Assert.equal(User.serverAdmins, Ok([ada.id, bob.id]))
     end
     FS.Directory.deleteAll(scratch)
   end

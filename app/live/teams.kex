@@ -25,7 +25,7 @@ let SYNCED = "kept in sync from your organization's directory: change it there."
 
 # What is said to a member who tries: a team can own private channels, so
 # who is in it is an administrator's to say.
-let NOT_MANAGER = "Only an administrator can manage teams."
+let NOT_MANAGER = "Only an organization administrator can manage teams."
 
 # Opens a team beside the conversation, in place of a thread or a profile.
 open : User -> Tab -> TeamId -> Outcome

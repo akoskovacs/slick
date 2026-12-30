@@ -19,9 +19,10 @@ let LIFETIME = 2592000
 let REFUSED = "That email and password do not match an account."
 
 # What is said to somebody suspended, once their password was right.
-let SUSPENDED = "Your account is suspended. An administrator can let you in again."
+let SUSPENDED = "Your account is suspended. A server administrator can let you in again."
 
-# Creates an account and signs it in. The session token, or what was wrong.
+# Creates an account and signs it in; the first one administers the server.
+# The session token, or what was wrong.
 register : String -> String -> String -> String or! [String]
 foul register(name, email, password) = signedUp(name, email, password, None)
 
@@ -38,7 +39,12 @@ foul signedUp(name, email, password, confirmation) do
     Ok(Just(_)) => Error(["An account with that email already exists. Sign in instead."])
     Ok(None) => match User { id: Metro.Id.generate(prefix: "u").as(UserId), email: address, name: name.trim }.enroll(password) do
       Error(problems) => Error(problems)
-      Ok(user) => admitted(user.id)
+      Ok(user) => do
+        if let Error(reason) = App.Services.Administration.appointFirst(user.id)
+          IO.printError("slick: no administrator: ${reason}")
+        end
+        admitted(user.id)
+      end
     end
   end
 end

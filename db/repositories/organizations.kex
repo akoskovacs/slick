@@ -55,3 +55,12 @@ foul none? -> Bool do
     .map(&.none?)
     .or(false)
 end
+
+# Each organization's id with the person who created it, oldest first.
+foul founders -> [(OrganizationId, UserId)] or! String do
+  let rows = Database.select([:id, :created_by]).from(DB.Schema.Organizations.table)
+    .orderBy([:created_at, :id])
+    .all
+    .try
+  Ok(rows.map { |row| (row.get("id").or("").as(OrganizationId), row.get("created_by").or("").as(UserId)) })
+end

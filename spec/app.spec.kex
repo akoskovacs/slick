@@ -852,6 +852,9 @@ describe("Organization, roles an administrator gives") do
         let user : User = App.Services.Authentication.current(Just(token)).to(Result, ["no one is signed in"]).try
         Ok(user)
       end
+      # The first to register administers the server, which none of these does.
+      member("Root", "root@example.com").try
+      App.Services.Settings.allowAnyone(App.Services.Settings.OrganizationCreation, true).try
       let ada = member("Ada", "ada@example.com").try
       let bob = member("Bob", "bob@example.com").try
       let eve = member("Eve", "eve@example.com").try

@@ -1,6 +1,10 @@
 # What a server administrator does to accounts, people's and bots' alike.
 # Nobody does any of it to themselves, so the last administrator can neither
 # be locked out nor step down by mistake.
+#
+# A server gets its first administrator by itself: whoever registers first,
+# or on a server that had people before there was one, whoever founded its
+# oldest organization.
 module App.Services.Administration
 
 using App.Models.Grant, as: Grant
@@ -8,9 +12,38 @@ using App.Models.Grant, only: [GrantResourceId, GrantSubjectId]
 using App.Models.Ids, only: [UserId]
 using App.Models.User, as: User
 using App.Models.User, only: [User]
+using App.Models.Organization, only: [OrganizationId]
 using DB.Repositories.Grants, as: Grants
+using DB.Repositories.Organizations, as: Organizations
 using DB.Repositories.Sessions, as: Sessions
 using DB.Repositories.Users, as: Users
+
+# Makes the first account of a new server its administrator. Whether this
+# was the first.
+foul appointFirst(id: UserId) -> Bool or! String do
+  return Ok(false) if !Users.only?(id)
+
+  Grants.grant(Grant.userOnServer(id, Grant.Admin)).try
+  Ok(true)
+end
+
+# Gives a server that has no administrator one: whoever created the oldest
+# organization whose creator still administers it. Who it was, or `None` when
+# there was nothing to do or nobody to choose.
+foul appointFounder -> User? or! String do
+  return Ok(None) if !User.serverAdmins.try.empty?
+
+  let found = Organizations.founders.try
+    .into { |pair| stillLeading(pair).map { |user| [user] }.or([]) }
+    .first
+  match found do
+    None       => Ok(None)
+    Just(user) => do
+      Grants.grant(Grant.userOnServer(user.id, Grant.Admin)).try
+      Ok(Just(user))
+    end
+  end
+end
 
 # Keeps an account out until it is restored: signed out everywhere, and a
 # bot's token refused.
@@ -83,6 +116,15 @@ end
 
 private do
   let MISSING = "There is no such account."
+
+  # The founder of an organization, while they administer it and may sign in.
+  foul stillLeading(founding: (OrganizationId, UserId)) -> User? do
+    let (organizationId, userId) = founding
+    match Users.find(userId) do
+      Ok(Just(user)) when !user.suspended? && user.canManage?(organizationId) => Just(user)
+      _                                                                       => None
+    end
+  end
 
   foul account(id: UserId) -> User or! String do
     match Users.find(id).try do

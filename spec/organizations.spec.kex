@@ -153,7 +153,7 @@ describe("App.Live.Organizations, adding people") do
       Assert.truthy(twice.dialogProblem.contains?("already in"))
       let (bobTries, bobAdded) = stepped(world, world.bob, Tab {}, [("event", "invite-send"), ("email", "zed@example.com")])
       Assert.falsy(bobAdded)
-      Assert.truthy(bobTries.dialogProblem.contains?("Only an administrator"))
+      Assert.truthy(bobTries.dialogProblem.contains?("Only an administrator of Acme Corp"))
     end
   end
 end

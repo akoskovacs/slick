@@ -114,6 +114,9 @@ Notes and deliberate choices:
 - **"set"** is a setting at `/admin/settings`. Out of the box only a server
   admin creates organizations and only an invitation link makes an account,
   but for the first of each on a new server.
+- The **first server admin** is whoever registers first. A server without
+  one appoints, as it starts, the creator of its oldest organization who
+  still administers it.
 - **Teams** can own private channels, so who is in one is an admin's to say.
   Anybody may leave.
 - A **private chat or group chat** is for the people in it alone. No role

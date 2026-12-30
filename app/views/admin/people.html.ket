@@ -23,9 +23,9 @@ params: [sought: String, people: [Person]]
       <% else %>
         <div class="account-actions">
           <% if person.removable? %>
-            <form method="post" action="/admin/accounts/<%= person.key %>/demote"><button type="submit" class="quiet">Remove as administrator</button></form>
+            <form method="post" action="/admin/accounts/<%= person.key %>/demote"><button type="submit" class="quiet">Remove as server administrator</button></form>
           <% elif !person.administrator? && !person.suspended? %>
-            <form method="post" action="/admin/accounts/<%= person.key %>/promote"><button type="submit" class="quiet">Make administrator</button></form>
+            <form method="post" action="/admin/accounts/<%= person.key %>/promote"><button type="submit" class="quiet">Make server administrator</button></form>
           <% end %>
           <form method="post" action="/admin/accounts/<%= person.key %>/password"><button type="submit" class="quiet">Reset password</button></form>
           <% if person.suspended? %>

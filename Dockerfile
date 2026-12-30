@@ -5,7 +5,7 @@
 #
 # The image is the toolchain's own, so `tey` is what runs the application:
 # `tey server` by default, and `docker compose run --rm app db:migrate` (or
-# `db:rollback`, `db:seed`, `admin <email>`) for the other commands.
+# `db:rollback`, `db:seed`) for the other commands.
 #
 # KEX_IMAGE is the toolchain: Kex 0.4.1, the release this was last
 # verified against. One built from a Kex checkout does too

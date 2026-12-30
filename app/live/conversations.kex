@@ -122,7 +122,7 @@ foul makeChannel(user, tab, title, access) do
     Just(conversation) => do
       return unchanged(tab.closed) if !conversation.group?
       if !user.canAdminister?(conversation)
-        return refused(tab, App.Live.Tab.PromoteDialog, "Only an administrator can make this a channel.")
+        return refused(tab, App.Live.Tab.PromoteDialog, "Only an administrator of this chat or of the organization can make it a channel.")
       end
 
       match DB.Repositories.Conversations.promote(conversation.id, title, access) do
@@ -141,7 +141,7 @@ foul addPeople(user, tab, picked) do
     Just(conversation) => do
       return unchanged(tab.closed) if !conversation.channel? || conversation.public?
       if !user.canAdminister?(conversation)
-        return refused(tab, App.Live.Tab.AdmitDialog, "Only an administrator of this channel can add people.")
+        return refused(tab, App.Live.Tab.AdmitDialog, "Only an administrator of this channel or of the organization can add people.")
       end
 
       let newcomers = picked.uniq.filter do |id|
@@ -187,7 +187,7 @@ foul configure(user, tab, access, teamId, botAccess) do
     Just(conversation) => do
       return unchanged(tab) if !conversation.channel?
       if !user.canAdminister?(conversation)
-        return unchanged(inSettings(tab, "Only an administrator can change a channel's settings."))
+        return unchanged(inSettings(tab, "Only an administrator of this channel or of the organization can change its settings."))
       end
       if !teamId.empty? && teamId != conversation.teamId
         let owner : Team? = match Teams.find(teamId) do

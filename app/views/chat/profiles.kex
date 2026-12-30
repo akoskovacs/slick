@@ -64,7 +64,7 @@ let pane(tab, user, sidebar) do
       let role = sidebar.roles.get(person.id).or(Grant.Member)
       let roleShown = sidebar.serverAdmins.contains?(person.id)
         then "Server administrator"
-        else (role == Grant.Admin then "Administrator" else (role == Grant.ReadOnly then "Read-only" else "Member"))
+        else (role == Grant.Admin then "Organization administrator" else (role == Grant.ReadOnly then "Read-only" else "Member"))
       let admin? = role == Grant.Admin
       let member? = role == Grant.Member
       let readOnly? = role == Grant.ReadOnly

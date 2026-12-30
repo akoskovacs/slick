@@ -5,6 +5,8 @@ module Spec.Support
 
 using Metro.Live.Presence, only: [Presence]
 using App.Live.Tab, only: [Tab]
+using App.Models.Grant, as: Grant
+using App.Models.Grant, only: [GrantSubjectId]
 using App.Models.User, only: [User]
 
 # Acme Corp, whose administrator is Ada, with Bob and Eve as members; and
@@ -54,7 +56,10 @@ foul populated() -> World do
     acme: Tab {},
     other: Tab {}
   }
-  # Mallory is no server administrator, and creates one too.
+  # Ada registered first, and so administers the server. The specs want her
+  # to administer Acme alone.
+  let Ok(_) = DB.Repositories.Grants.revokeAll(Grant.UserSubject, unpeopled.ada.id.as(GrantSubjectId))
+  # So neither she nor Mallory is a server administrator, and each creates one.
   let creation = App.Services.Settings.OrganizationCreation
   let Ok(_) = App.Services.Settings.allowAnyone(creation, true)
   let ada = unpeopled.ada

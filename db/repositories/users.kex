@@ -193,6 +193,15 @@ foul none? -> Bool do
     .or(false)
 end
 
+# Whether this account is the only one there is.
+foul only?(id: UserId) -> Bool do
+  Database.select([:id]).from(DB.Schema.Users.table)
+    .limit(2)
+    .all(as: UserId)
+    .map { |ids| ids == [id] }
+    .or(false)
+end
+
 # Every bot's id.
 foul botIds -> [UserId] or! String do
   return Database.select([:id]).from(DB.Schema.Users.table)
