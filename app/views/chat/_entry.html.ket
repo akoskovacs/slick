@@ -3,7 +3,7 @@ params: [entry: Entry]
 ---
 <li>
   <button type="button"
-    class="entry<% if entry.current? %> current<% end %><% if entry.online? %> online<% end %><% if !entry.unread.empty? %> unread<% end %>"
+    class="entry<% if entry.current? %> current<% end %><% if entry.beside? %> beside<% end %><% if entry.online? %> online<% end %><% if !entry.unread.empty? %> unread<% end %>"
     data-event="<%= entry.action %>" data-<%= entry.subject %>="<%= entry.key %>"><%= entry.caption %>
     <% if !entry.emblem.empty? %>
       <span class="emblem" title="<%= entry.emblemNote %>"><%= entry.emblem %></span>
@@ -18,4 +18,7 @@ params: [entry: Entry]
       <span class="count" aria-label="<%= entry.unread %> unread"><%= entry.unread %></span>
     <% end %>
   </button>
+  <% if !entry.nested.empty? %>
+    <ul class="entries nested"><%== entry.nested %></ul>
+  <% end %>
 </li>

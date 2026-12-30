@@ -16,7 +16,10 @@ record Entry do
   subject : String
   key : String
   caption : String
+  # Whether it is the conversation that is open.
   current? : Bool
+  # Whether it is what is open beside the conversation: a team.
+  beside? : Bool = false
   # "BOT" beside a bot's name; "" beside a person's.
   badged : String = ""
   # Whether they have a tab open.
@@ -28,6 +31,8 @@ record Entry do
   drafted? : Bool = false
   # How many messages there are not read yet: "3", "99+", or "".
   unread : String = ""
+  # The lines under this one, as markup: a team's channels.
+  nested : String = ""
 end
 
 # One organization in the rail.

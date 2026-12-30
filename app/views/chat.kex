@@ -52,7 +52,7 @@ let index(tab, user, sidebar, pane) do
       unread: counted(sidebar.unread.organizations.get(each.id).or(0))
     })
   end
-  let channelLines = sidebar.channels.map do |channel|
+  let channelLine = do |channel: Conversation|
     let here = channel.id == shown
     entryPartial(Entry {
       action: "conversation-open",
@@ -64,6 +64,11 @@ let index(tab, user, sidebar, pane) do
       unread: counted(sidebar.unread.channels.get(channel.id).or(0))
     })
   end
+  # A team's channels are under the team, and the others in a list of their
+  # own.
+  let channelLines = sidebar.channels
+    .reject { |channel| sidebar.teams.any? { |team| team.id == channel.teamId } }
+    .map { |channel| channelLine(channel) }
   # This person as stored now: the `user` a tab was opened with does not
   # know of a status set since.
   let me = sidebar.people.find { |person| person.id == user.id }.or(user)
@@ -97,12 +102,17 @@ let index(tab, user, sidebar, pane) do
     })
   end
   let teamLines = sidebar.teams.map do |team|
+    let owned = sidebar.channels
+      .filter { |channel| channel.teamId == team.id }
+      .map { |channel| channelLine(channel) }
     entryPartial(Entry {
       action: "team-open",
       subject: "id",
       key: team.id.as(String),
       caption: "@${team.handle}",
-      current?: team.id == tab.team
+      current?: false,
+      beside?: team.id == tab.team,
+      nested: owned.join("\n")
     })
   end
   let room = Room {
