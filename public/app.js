@@ -324,6 +324,224 @@
     Metro.send({ event: "dialog-open", dialog: "finder" });
   });
 
+  // The picture viewer: a click on a picture (`data-picture`, its name)
+  // opens it over the page, and the others of the same messages or files are
+  // the ones before and after it. The wheel, a pinch, + and - zoom, a drag
+  // moves what is zoomed, and a double click goes between fitting and close
+  // up. A click that asks for a new tab still gets one.
+  //
+  // It is a <dialog> on `document.body`, so no patch takes it away and the
+  // browser keeps the focus in it.
+  const CLOSEST = 10;
+  const CLOSE_UP = 2.5;
+  // How far a pointer may wander, in pixels, and still have clicked; and how
+  // far a finger goes to turn to the next picture.
+  const STEADY = 5;
+  const SWIPE = 60;
+
+  const viewer = {
+    build() {
+      this.dialog = document.createElement("dialog");
+      this.dialog.className = "viewer";
+      this.dialog.tabIndex = -1;
+      this.dialog.setAttribute("aria-label", "Picture");
+      this.dialog.innerHTML = `
+        <header>
+          <p class="viewer-about"><strong></strong><span></span></p>
+          <button type="button" data-does="out" title="Zoom out (-)">−</button>
+          <button type="button" data-does="fit" title="Fit to the window (0)"></button>
+          <button type="button" data-does="in" title="Zoom in (+)">+</button>
+          <a target="_blank" rel="noopener" title="Open the file in a new tab">Open</a>
+          <button type="button" data-does="close" title="Close (Esc)">✕</button>
+        </header>
+        <div class="viewer-stage"><img alt="" draggable="false"><p hidden>This picture could not be shown.</p></div>
+        <button type="button" class="viewer-turn" data-does="previous" title="Previous (←)">‹</button>
+        <button type="button" class="viewer-turn" data-does="next" title="Next (→)">›</button>`;
+      const find = (what) => this.dialog.querySelector(what);
+      this.stage = find(".viewer-stage");
+      this.image = find("img");
+      this.broken = find(".viewer-stage p");
+      this.level = find("[data-does=fit]");
+      this.fingers = new Map();
+      this.dialog.addEventListener("click", (click) => {
+        const button = click.target.closest("[data-does]");
+        if (button) this.act(button.dataset.does);
+      });
+      this.dialog.addEventListener("keydown", (key) => this.steer(key));
+      this.dialog.addEventListener("close", () => this.closed());
+      this.image.addEventListener("load", () => this.ready(false));
+      this.image.addEventListener("error", () => this.ready(true));
+      this.stage.addEventListener("wheel", (wheel) => this.wheel(wheel), { passive: false });
+      this.stage.addEventListener("dblclick", (click) => {
+        // The stage holds the pointer, so it is what the click names.
+        if (this.pressed.on === this.image) this.zoom(this.scale > 1 ? 1 : CLOSE_UP, click.clientX, click.clientY);
+      });
+      this.stage.addEventListener("pointerdown", (press) => this.press(press));
+      this.stage.addEventListener("pointermove", (move) => this.move(move));
+      this.stage.addEventListener("pointerup", (lift) => this.lift(lift, true));
+      this.stage.addEventListener("pointercancel", (lift) => this.lift(lift, false));
+      window.addEventListener("resize", () => this.place());
+      document.body.appendChild(this.dialog);
+    },
+
+    open(link) {
+      if (!this.dialog) this.build();
+      const among = link.closest(".messages, .files") || link.parentElement;
+      const links = Array.from(among.querySelectorAll("a[data-picture]"));
+      this.pictures = links.map((each) => ({ address: each.href, name: each.dataset.picture, about: each.dataset.about }));
+      this.dialog.showModal();
+      this.dialog.focus();
+      this.show(links.indexOf(link));
+    },
+
+    show(index) {
+      const picture = this.pictures[index];
+      if (!picture) return;
+      this.index = index;
+      const count = this.pictures.length;
+      this.dialog.querySelector("strong").textContent = picture.name;
+      this.dialog.querySelector(".viewer-about span").textContent = count > 1 ? `${picture.about} · ${index + 1} of ${count}` : picture.about;
+      this.dialog.querySelector("a").href = picture.address;
+      this.turn("previous", index > 0);
+      this.turn("next", index < count - 1);
+      this.fingers.clear();
+      this.scale = 1;
+      this.left = 0;
+      this.top = 0;
+      this.broken.hidden = true;
+      this.image.classList.add("coming");
+      this.image.alt = picture.name;
+      this.image.src = picture.address;
+    },
+
+    // A button that is switched off while it has the focus takes the keys
+    // with it: the dialog has them then.
+    turn(which, possible) {
+      const button = this.dialog.querySelector(`[data-does=${which}]`);
+      if (!possible && document.activeElement === button) this.dialog.focus();
+      button.disabled = !possible;
+      button.hidden = this.pictures.length < 2;
+    },
+
+    ready(broken) {
+      if (!this.dialog.open) return;
+      this.broken.hidden = !broken;
+      this.image.classList.toggle("coming", broken);
+      this.place();
+      // The next one is fetched ahead, so that it is there at once.
+      const next = this.pictures[this.index + 1];
+      if (next) new Image().src = next.address;
+    },
+
+    closed() {
+      this.fingers.clear();
+      this.image.removeAttribute("src");
+    },
+
+    act(what) {
+      if (what === "close") this.dialog.close();
+      else if (what === "previous") this.show(this.index - 1);
+      else if (what === "next") this.show(this.index + 1);
+      else if (what === "fit") this.zoom(1);
+      else this.zoom(this.scale * (what === "in" ? 1.5 : 1 / 1.5));
+    },
+
+    // No key gets past it to the chat behind; the browser closes it on Escape.
+    steer(key) {
+      key.stopPropagation();
+      if (key.ctrlKey || key.metaKey || key.altKey) return;
+      const does = { ArrowLeft: "previous", ArrowRight: "next", "+": "in", "=": "in", "-": "out", 0: "fit" }[key.key];
+      if (!does) return;
+      key.preventDefault();
+      this.act(does);
+    },
+
+    wheel(wheel) {
+      wheel.preventDefault();
+      const by = wheel.deltaY * (wheel.deltaMode === 1 ? 16 : 1);
+      // A pinch on a touchpad comes as a wheel with Ctrl, in smaller steps.
+      this.zoom(this.scale * Math.exp(-by * (wheel.ctrlKey ? 0.01 : 0.002)), wheel.clientX, wheel.clientY);
+    },
+
+    // Zooms, keeping what is at a point of the window where it is: the
+    // middle, when no point is given.
+    zoom(scale, x, y) {
+      const next = Math.min(CLOSEST, Math.max(1, scale));
+      const { across, down } = this.fromMiddle(x, y);
+      const grown = next / this.scale;
+      this.left = across - (across - this.left) * grown;
+      this.top = down - (down - this.top) * grown;
+      this.scale = next;
+      this.place();
+    },
+
+    fromMiddle(x, y) {
+      if (x === undefined) return { across: 0, down: 0 };
+      const stage = this.stage.getBoundingClientRect();
+      return { across: x - stage.left - stage.width / 2, down: y - stage.top - stage.height / 2 };
+    },
+
+    // Puts the picture where it belongs, never further than its own edge.
+    place() {
+      const { clientWidth: wide, clientHeight: high, naturalWidth: whole } = this.image;
+      const across = Math.max(0, (wide * this.scale - this.stage.clientWidth) / 2);
+      const down = Math.max(0, (high * this.scale - this.stage.clientHeight) / 2);
+      this.left = Math.min(across, Math.max(-across, this.left));
+      this.top = Math.min(down, Math.max(-down, this.top));
+      this.image.style.transform = `translate(${this.left}px, ${this.top}px) scale(${this.scale})`;
+      this.stage.classList.toggle("zoomed", this.scale > 1);
+      this.level.textContent = whole ? `${Math.round((wide * this.scale * 100) / whole)}%` : "Fit";
+    },
+
+    press(press) {
+      if (press.button !== 0) return;
+      this.stage.setPointerCapture(press.pointerId);
+      this.fingers.set(press.pointerId, { x: press.clientX, y: press.clientY });
+      if (this.fingers.size === 1) this.pressed = { x: press.clientX, y: press.clientY, on: press.target, steady: true };
+      else this.pressed.steady = false;
+    },
+
+    move(move) {
+      const was = this.fingers.get(move.pointerId);
+      if (!was) return;
+      const now = { x: move.clientX, y: move.clientY };
+      if (Math.hypot(now.x - this.pressed.x, now.y - this.pressed.y) > STEADY) this.pressed.steady = false;
+      const other = Array.from(this.fingers.entries()).find(([id]) => id !== move.pointerId);
+      this.fingers.set(move.pointerId, now);
+      if (other) {
+        const [, held] = other;
+        const before = Math.hypot(was.x - held.x, was.y - held.y);
+        const after = Math.hypot(now.x - held.x, now.y - held.y);
+        if (before > 0) this.zoom((this.scale * after) / before, (now.x + held.x) / 2, (now.y + held.y) / 2);
+      } else if (this.scale > 1) {
+        this.left += now.x - was.x;
+        this.top += now.y - was.y;
+        this.place();
+        this.pressed.moved = true;
+      }
+    },
+
+    // A click beside the picture closes it, and a swipe over one that is not
+    // zoomed turns to the next.
+    lift(lift, meant) {
+      if (!this.fingers.delete(lift.pointerId) || this.fingers.size > 0 || !meant) return;
+      const across = lift.clientX - this.pressed.x;
+      const down = lift.clientY - this.pressed.y;
+      if (this.pressed.steady) {
+        if (this.pressed.on !== this.image) this.dialog.close();
+      } else if (lift.pointerType === "touch" && this.scale === 1 && !this.pressed.moved && Math.abs(across) > SWIPE && Math.abs(across) > 2 * Math.abs(down)) {
+        this.act(across > 0 ? "previous" : "next");
+      }
+    },
+  };
+
+  document.addEventListener("click", (click) => {
+    const link = click.target.closest && click.target.closest("a[data-picture]");
+    if (!link || click.button !== 0 || click.ctrlKey || click.metaKey || click.shiftKey || click.altKey) return;
+    click.preventDefault();
+    viewer.open(link);
+  });
+
   // A form sent as soon as a choice in it changes, as Slack saves a
   // role the moment it is picked: its submit button stays for the
   // keyboard, out of sight.

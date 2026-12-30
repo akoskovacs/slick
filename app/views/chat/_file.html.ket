@@ -2,7 +2,7 @@
 params: [file: Enclosure]
 ---
 <li class="file">
-  <a class="glimpse" href="<%= file.link %>" target="_blank" rel="noopener">
+  <a class="glimpse" href="<%= file.link %>" target="_blank" rel="noopener"<% if file.picture? %> data-picture="<%= file.caption %>" data-about="<%= file.sender %> · <%= file.weight %>"<% end %>>
   <% if file.picture? %>
     <img src="<%= file.link %>" alt="<%= file.caption %>" loading="lazy">
   <% elif !file.glimpse.empty? %>
