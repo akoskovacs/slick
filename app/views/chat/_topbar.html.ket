@@ -3,7 +3,11 @@ params: [who: String, emblem: String, saying: String, set?: Bool, mine: String, 
 ---
 <header class="top">
   <span class="brand">Slick</span>
-  <span class="search">Search Slick</span>
+  <% if mine.empty? %>
+    <span></span>
+  <% else %>
+    <button type="button" class="search" data-event="dialog-open" data-dialog="finder" title="Ctrl+K or ⌘K">Find people, channels and teams</button>
+  <% end %>
   <span class="who">
     <span id="status" class="status" data-state="connecting" data-live-keep>Connecting…</span>
     <details class="menu" id="account" data-menu>

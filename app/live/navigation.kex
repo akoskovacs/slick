@@ -9,7 +9,7 @@ using App.Live.Tab, only: [
   Tab, Dialog, ConversationView, FilesView, SettingsView,
   ChannelDialog, GroupDialog, PromoteDialog, AdmitDialog, TeamDialog,
   TeamEditDialog, OrganizationDialog, StatusDialog,
-  ProfileDialog, BotsDialog
+  ProfileDialog, BotsDialog, FinderDialog
 ]
 using App.Models.Message, only: [MessageId]
 using App.Models.Ids, only: [UserId]
@@ -22,6 +22,12 @@ foul on("dialog-open", event) do
     None => return unchanged(event.tab)
     Just(dialog) => return unchanged(Tab { ...event.tab.closed, dialog: dialog })
   end
+end
+# What is typed in the finder.
+foul on("find", event) do
+  return unchanged(event.tab) if event.tab.dialog != FinderDialog
+
+  unchanged(Tab { ...event.tab, finding: event.typed("q") })
 end
 # Closing whatever is open over the conversation: `cancel`, from a button,
 # or from Metro's live.js on Escape or a click beside a dialog.
@@ -45,5 +51,6 @@ private do
   let dialogFrom("status") = Just(StatusDialog)
   let dialogFrom("profile") = Just(ProfileDialog)
   let dialogFrom("bots") = Just(BotsDialog)
+  let dialogFrom("finder") = Just(FinderDialog)
   let dialogFrom(_) = None
 end

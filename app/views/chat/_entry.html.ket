@@ -2,6 +2,7 @@
 params: [entry: Entry]
 ---
 <li>
+  <% if !entry.nested.empty? %><details class="fold" id="fold-<%= entry.key %>" data-live-hook="Fold"><summary><% end %>
   <button type="button"
     class="entry<% if entry.current? %> current<% end %><% if entry.beside? %> beside<% end %><% if entry.online? %> online<% end %><% if !entry.unread.empty? %> unread<% end %>"
     data-event="<%= entry.action %>" data-<%= entry.subject %>="<%= entry.key %>"><%= entry.caption %>
@@ -19,6 +20,6 @@ params: [entry: Entry]
     <% end %>
   </button>
   <% if !entry.nested.empty? %>
-    <ul class="entries nested"><%== entry.nested %></ul>
+    </summary><ul class="entries nested"><%== entry.nested %></ul></details>
   <% end %>
 </li>

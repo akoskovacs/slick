@@ -1,0 +1,166 @@
+# Finding anything by name: the people, channels, group chats and teams of
+# the organization a tab is in, and the other organizations this person can
+# go to. It finds only what the sidebar was given, so nothing somebody may
+# not see.
+module App.Views.Chat.Finder
+
+using App.Models.Conversation, only: [Conversation]
+using App.Models.User, only: [User]
+using App.Views.Chat.Names, only: [channelName, gathered, counted]
+using App.Views.Chat.Page, only: [Sidebar]
+
+# How many are listed at once.
+let SHOWN = 12
+
+# One thing found, and the event that goes there.
+record Hit do
+  action : String
+  subject : String
+  key : String
+  caption : String
+  # What it is: "Channel in @design".
+  detail : String = ""
+  # How many messages there are not read yet: "3", "99+", or "".
+  unread : String = ""
+  # What it is found by, in lower case.
+  words : String
+  # Where it comes while nothing is typed: the smallest first.
+  distance : Integer = 2
+end
+
+let finderPartial = Template.html(Kex.embed("_finder.html.ket"))
+
+let pane(typed: String, me: User, sidebar: Sidebar) -> String do
+  finderPartial(typed, hits(typed, me, sidebar))
+end
+
+# What a few typed letters find: what is called just that, then what starts
+# with them, then what has a
+# word that does, then what has them anywhere. Each word typed has to be
+# there. With nothing typed, what is unread and who is here come first.
+let hits(typed: String, me: User, sidebar: Sidebar) -> [Hit] do
+  let sought = unmarked(typed.lowerCase.trim)
+  let everything = people(me, sidebar) + channels(sidebar) + groups(me, sidebar) + teams(sidebar) + organizations(sidebar)
+  if sought.empty?
+    return everything.sortBy(&.distance).take(SHOWN)
+  end
+
+  let parts = sought.split(" ").reject(&.empty?)
+  everything
+    .filter { |hit| parts.all? { |part| hit.words.contains?(part) } }
+    .sortBy { |hit| rank(hit.words, sought) }
+    .take(SHOWN)
+end
+
+private do
+  # Without the mark a channel or a team is written with: "#random".
+  let unmarked(typed: String) -> String do
+    return typed.drop(1).trim if typed.startsWith?("#") || typed.startsWith?("@")
+
+    typed
+  end
+
+  let rank(words: String, sought: String) -> Integer do
+    return 0 if words == sought || words.startsWith?("${sought} ")
+    return 1 if words.startsWith?(sought)
+    return 2 if words.contains?(" ${sought}") || words.contains?("-${sought}")
+
+    3
+  end
+
+  let people(me: User, sidebar: Sidebar) -> [Hit] do
+    sidebar.people.map do |person|
+      let unread = sidebar.unread.people.get(person.id).or(0)
+      let here? = !person.bot? && person.id != me.id && sidebar.online.contains?(person.id)
+      Hit {
+        action: "direct-open",
+        subject: "user",
+        key: person.id.as(String),
+        caption: person.id == me.id then "${person.shown} (you)" else person.shown,
+        detail: described(person),
+        unread: counted(unread),
+        words: (person.bot? then "${person.shown} ${person.name}" else "${person.shown} ${person.name} ${person.email}").lowerCase,
+        distance: person.id == me.id then 3 else nearness(unread, here?)
+      }
+    end
+  end
+
+  let described(person: User) -> String do
+    return "Bot" if person.bot?
+
+    person.title.empty? then person.email else person.title
+  end
+
+  let channels(sidebar: Sidebar) -> [Hit] do
+    sidebar.channels.map do |channel|
+      let unread = sidebar.unread.channels.get(channel.id).or(0)
+      let owner = sidebar.teams
+        .find { |team| team.id == channel.teamId }
+        .map { |team| "Channel in @${team.handle}" }
+        .or("Channel")
+      Hit {
+        ...conversationHit(channel, channelName(channel), unread),
+        detail: owner,
+        words: channel.title.lowerCase
+      }
+    end
+  end
+
+  let groups(me: User, sidebar: Sidebar) -> [Hit] do
+    sidebar.groups.map do |group|
+      let caption = gathered(group, me, sidebar.people)
+      Hit {
+        ...conversationHit(group, caption, sidebar.unread.groups.get(group.id).or(0)),
+        detail: "Group chat",
+        words: caption.lowerCase
+      }
+    end
+  end
+
+  let conversationHit(conversation: Conversation, caption: String, unread: Integer) -> Hit do
+    Hit {
+      action: "conversation-open",
+      subject: "id",
+      key: conversation.id.as(String),
+      caption: caption,
+      unread: counted(unread),
+      words: "",
+      distance: nearness(unread, false)
+    }
+  end
+
+  let teams(sidebar: Sidebar) -> [Hit] do
+    sidebar.teams.map do |team|
+      Hit {
+        action: "team-open",
+        subject: "id",
+        key: team.id.as(String),
+        caption: "@${team.handle}",
+        detail: "Team",
+        words: "${team.handle} ${team.name}".lowerCase
+      }
+    end
+  end
+
+  let organizations(sidebar: Sidebar) -> [Hit] do
+    sidebar.organizations
+      .reject { |each| each.id == sidebar.organization.id }
+      .map do |each|
+        Hit {
+          action: "organization-switch",
+          subject: "id",
+          key: each.id.as(String),
+          caption: each.name,
+          detail: "Organization",
+          words: each.name.lowerCase,
+          distance: 3
+        }
+      end
+  end
+
+  let nearness(unread: Integer, here?: Bool) -> Integer do
+    return 0 if unread > 0
+
+    here? then 1 else 2
+  end
+end

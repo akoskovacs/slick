@@ -27,18 +27,22 @@ params: [failure: String, notice: String, rail: String, organization: String, ad
       <button type="button" class="quiet" data-event="dialog-open" data-dialog="channel" title="New channel">+</button>
     </div>
     <ul class="entries"><%== channels %></ul>
-    <div class="sidebar-head">
-      <h2>Teams</h2>
-      <% if administrator? %>
-        <button type="button" class="quiet" data-event="dialog-open" data-dialog="team" title="New team">+</button>
-      <% end %>
-    </div>
-    <ul class="entries"><%== teams %></ul>
+    <% if administrator? || !teams.empty? %>
+      <div class="sidebar-head">
+        <h2>Teams</h2>
+        <% if administrator? %>
+          <button type="button" class="quiet" data-event="dialog-open" data-dialog="team" title="New team">+</button>
+        <% end %>
+      </div>
+      <ul class="entries"><%== teams %></ul>
+    <% end %>
     <div class="sidebar-head">
       <h2>Direct messages</h2>
       <button type="button" class="quiet" data-event="dialog-open" data-dialog="group" title="New group chat">+</button>
     </div>
-    <ul class="entries people"><%== people %></ul>
+    <ul class="entries people"><%== people %>
+      <li><button type="button" class="entry more" data-event="dialog-open" data-dialog="finder">Find someone…</button></li>
+    </ul>
     <div class="sidebar-head">
       <h2>Bots</h2>
       <button type="button" class="quiet" data-event="dialog-open" data-dialog="bots" title="Your bots: add one, or give one a new API token">⚙</button>

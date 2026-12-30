@@ -84,6 +84,20 @@ foul registered(name: String, email: String) -> User do
   user
 end
 
+# Starts a private chat, from where `tab` is, which is what puts each in the
+# other's sidebar.
+foul meet(world: World, user: User, other: User, tab: Tab = Tab {}) -> Void do
+  stepped(world, user, tab, [("event", "direct-open"), ("user", other.id.as(String))])
+  ()
+end
+
+# What typing `words` in the finder shows somebody.
+foul found(world: World, user: User, words: String, tab: Tab = Tab {}) -> String do
+  let (open, _) = stepped(world, user, tab, [("event", "dialog-open"), ("dialog", "finder")])
+  let (typed, _) = stepped(world, user, open, [("event", "find"), ("q", words)])
+  shown(world, user, typed).split("id=\"finder-hits\"").at(1).or("")
+end
+
 # Says something in Acme Corp's #general, as `user`; the id of the newest
 # message there afterwards.
 foul said(world: World, user: User, body: String) -> String do

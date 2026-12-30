@@ -39,6 +39,9 @@ client-side application: the browser shows markup and sends events.
 - **Drafts.** What is written in a message box and not sent is saved as it
   is typed, on the server: it is there again after switching conversations,
   reloading, or on another device, and the sidebar marks where one is ✏️.
+- **Finding.** The bar at the top, or Ctrl+K (⌘K), finds people, channels,
+  teams and organizations by a few letters. The sidebar has only the people
+  one has a chat with and the teams one is in, or that have something new.
 - **Reactions.** 👍 ❤️ 😂 🎉 👀 🙏 on a message; a second click takes yours off.
 - **Rich text.** A light markup, read a line at a time (see below), and
   `:tada:`-style names for emoji; a message of nothing but emoji is shown

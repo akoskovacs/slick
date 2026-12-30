@@ -227,6 +227,96 @@
     },
   };
 
+  // A team's channels in the sidebar, folded away or not: kept by this
+  // browser, and open unless it was closed. The server never says which, so
+  // a patch leaves it as it is.
+  Metro.hooks.Fold = {
+    mounted() {
+      const kept = "slick:" + this.el.id;
+      this.el.open = localStorage.getItem(kept) !== "closed";
+      this.el.addEventListener("toggle", () => {
+        if (this.el.open) localStorage.removeItem(kept);
+        else localStorage.setItem(kept, "closed");
+      });
+    },
+  };
+
+  // The finder: arrows move through what was found and Enter goes there.
+  // Enter pressed before the server has answered what was typed waits for
+  // that answer, so it never opens something found for fewer letters.
+  Metro.hooks.Finder = {
+    mounted() {
+      this.chosen = 0;
+      this.waiting = false;
+      this.sought = this.answered();
+      this.el.addEventListener("keydown", (key) => this.steer(key));
+      this.highlight();
+    },
+
+    updated() {
+      if (this.answered() !== this.sought) this.chosen = 0;
+      this.sought = this.answered();
+      this.highlight();
+      if (this.waiting && this.current()) {
+        this.waiting = false;
+        this.go();
+      }
+    },
+
+    answered() {
+      return this.el.querySelector(".hits").dataset.sought;
+    },
+
+    // Whether what is listed is for what is typed.
+    current() {
+      return this.answered() === this.el.querySelector("input").value.trim();
+    },
+
+    hits() {
+      return Array.from(this.el.querySelectorAll(".hit"));
+    },
+
+    highlight() {
+      const hits = this.hits();
+      this.chosen = Math.max(0, Math.min(this.chosen, hits.length - 1));
+      hits.forEach((hit, index) => hit.classList.toggle("chosen", index === this.chosen));
+      if (hits[this.chosen]) hits[this.chosen].scrollIntoView({ block: "nearest" });
+    },
+
+    go() {
+      const hit = this.hits()[this.chosen];
+      if (hit) hit.click();
+    },
+
+    steer(key) {
+      if (key.isComposing || key.target.nodeName !== "INPUT") return;
+      const moves = { ArrowDown: 1, ArrowUp: -1 };
+      if (key.key in moves) {
+        const count = this.hits().length;
+        if (count > 0) this.chosen = (this.chosen + moves[key.key] + count) % count;
+        this.highlight();
+      } else if (key.key === "Enter") {
+        if (this.current()) this.go();
+        else {
+          this.waiting = true;
+          key.target.form.requestSubmit();
+        }
+      } else {
+        this.waiting = false;
+        return;
+      }
+      key.preventDefault();
+    },
+  };
+
+  // Ctrl+K, or ⌘K, opens the finder from anywhere there is one.
+  document.addEventListener("keydown", (key) => {
+    if (key.key.toLowerCase() !== "k" || !(key.ctrlKey || key.metaKey) || key.shiftKey || key.altKey) return;
+    if (!document.querySelector("button.search") || document.querySelector(".backdrop")) return;
+    key.preventDefault();
+    Metro.send({ event: "dialog-open", dialog: "finder" });
+  });
+
   // A form sent as soon as a choice in it changes, as Slack saves a
   // role the moment it is picked: its submit button stays for the
   // keyboard, out of sight.

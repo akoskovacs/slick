@@ -6,7 +6,7 @@ module App.Views.Chat.Dialogs
 using App.Live.Tab, only: [
   Tab, Dialog, StatusDialog, ProfileDialog, BotsDialog, ChannelDialog,
   PromoteDialog, GroupDialog, AdmitDialog, TeamDialog, TeamEditDialog,
-  OrganizationDialog, AccountDialog
+  OrganizationDialog, AccountDialog, FinderDialog
 ]
 using App.Models.Conversation, only: [Conversation]
 using App.Models.User, only: [User]
@@ -60,6 +60,8 @@ private do
     end
     return moodPartial(presets.join(""), options.join(""), me.statusText, tab.dialogProblem)
   end
+
+  let shown(FinderDialog, tab, sidebar, me, conversation) = App.Views.Chat.Finder.pane(tab.finding, me, sidebar)
 
   let shown(ProfileDialog, tab, sidebar, me, conversation) do
     return details(tab, me, "Edit your profile", "What people see when they open your profile.", "profile-update")
