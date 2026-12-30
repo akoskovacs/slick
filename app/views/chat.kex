@@ -83,8 +83,13 @@ let index(tab, user, sidebar, pane) do
   })
   # A person's own bots have a list of their own; everybody else's, and the
   # organization's, are among the people, marked as bots.
+  # Only who this person has a chat with: the finder has everybody.
+  let met? = do |person: User|
+    sidebar.unread.people.has?(person.id) || waiting(sidebar.drafts, person.id)
+  end
   let personLines = sidebar.people
     .reject { |person| person.id == user.id || person.ownerId == user.id }
+    .filter { |person| met?(person) }
     .map { |person| entryPartial(personEntry(person, pane.conversation, user, sidebar.online, sidebar.drafts, sidebar.unread)) }
   let robotLines = sidebar.people
     .filter { |person| person.ownerId == user.id }
@@ -101,20 +106,33 @@ let index(tab, user, sidebar, pane) do
       unread: counted(sidebar.unread.groups.get(group.id).or(0))
     })
   end
-  let teamLines = sidebar.teams.map do |team|
-    let owned = sidebar.channels
-      .filter { |channel| channel.teamId == team.id }
-      .map { |channel| channelLine(channel) }
-    entryPartial(Entry {
-      action: "team-open",
-      subject: "id",
-      key: team.id.as(String),
-      caption: "@${team.handle}",
-      current?: false,
-      beside?: team.id == tab.team,
-      nested: owned.join("\n")
-    })
+  # The teams this person is in, and any other with something in it for
+  # them: open now, not read yet, or written and not sent.
+  let ownedBy = do |id: App.Models.Team.TeamId|
+    sidebar.channels.filter { |channel| channel.teamId == id }
   end
+  let unreadIn = do |id: App.Models.Team.TeamId|
+    ownedBy(id).map { |channel| sidebar.unread.channels.get(channel.id).or(0) }.sum
+  end
+  let busy? = do |id: App.Models.Team.TeamId|
+    id == tab.team || unreadIn(id) > 0 || ownedBy(id).any? do |channel|
+      channel.id == shown || sidebar.drafts.any? { |draft| draft.conversationId == channel.id }
+    end
+  end
+  let teamLines = sidebar.teams
+    .filter { |team| team.includes?(user.id) || busy?(team.id) }
+    .map do |team|
+      entryPartial(Entry {
+        action: "team-open",
+        subject: "id",
+        key: team.id.as(String),
+        caption: "@${team.handle}",
+        current?: false,
+        beside?: team.id == tab.team,
+        unread: counted(unreadIn(team.id)),
+        nested: ownedBy(team.id).map { |channel| channelLine(channel) }.join("\n")
+      })
+    end
   let room = Room {
     viewer: user,
     people: sidebar.people,

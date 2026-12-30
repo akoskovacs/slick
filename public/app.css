@@ -286,9 +286,10 @@ body.chat .top {
 }
 body.chat .brand { font-size: 1.05rem; font-weight: 900; }
 .search {
-  padding: 0.15rem 0.75rem; border-radius: 6px; font-size: 0.82rem; text-align: center;
+  width: 100%; padding: 0.15rem 0.75rem; border: 1px solid transparent; border-radius: 6px; font-size: 0.82rem; text-align: center;
   background: rgba(255, 255, 255, 0.18); color: rgba(255, 255, 255, 0.8);
 }
+.search:hover { background: rgba(255, 255, 255, 0.26); border-color: transparent; color: #fff; }
 body.chat .who { justify-self: end; color: var(--rail-ink); }
 body.chat .who .status { color: var(--rail-ink); }
 body.chat .who .email { color: var(--rail-strong); font-weight: 700; }
@@ -307,6 +308,14 @@ body.chat main > .failure { margin: 0; border-radius: 0; padding: 0.4rem 1rem; }
 .sidebar-head button:hover { background: var(--rail-hover); color: var(--rail-strong); border-color: transparent; }
 .entries { list-style: none; margin: 0 0 0.75rem; padding: 0 0.5rem; }
 .entries.nested { margin: 0 0 0.25rem; padding: 0 0 0 0.9rem; }
+.fold > summary { display: flex; align-items: center; list-style: none; cursor: pointer; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary > .entry { flex: 1 1 auto; order: 1; min-width: 0; padding-right: 0.2rem; }
+/* The mark that folds it, after its name. */
+.fold > summary::after { content: "▸"; order: 2; flex: 0 0 1.6rem; color: var(--rail-ink); font-size: 0.8rem; text-align: center; }
+.fold[open] > summary::after { content: "▾"; }
+.fold[open] > summary .count { display: none; }
+.fold[open] > summary .entry.unread { color: var(--rail-ink); font-weight: 400; }
 .entry {
   display: block; width: 100%; text-align: left; border: 0; border-radius: 6px; background: transparent;
   color: var(--rail-ink); padding: 0.16rem 0.6rem; font-size: 0.94rem;
@@ -320,6 +329,9 @@ body.chat main > .failure { margin: 0; border-radius: 0; padding: 0.4rem 1rem; }
   content: ""; display: inline-block; width: 0.55rem; height: 0.55rem; margin: 0 0.5rem 0.05rem 0.1rem;
   border: 1.5px solid currentColor; border-radius: 50%; opacity: 0.8;
 }
+
+.people .entry.more { opacity: 0.8; }
+.people .entry.more::before { content: "+"; width: auto; height: auto; margin: 0 0.55rem 0 0.15rem; border: 0; }
 
 .pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--pane); }
 .pane > .empty { margin: 2rem; }
@@ -825,3 +837,14 @@ select:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 .tag { margin-left: 0.4rem; padding: 0.1rem 0.5rem; border-radius: 99px; font-size: 0.75rem; background: var(--accent-soft); }
 .tag.warn { background: var(--owed-soft); color: var(--owed); }
 .admin .secret { margin: 0 0 1rem; }
+
+/* The finder: a field, and what it finds under it. */
+body.chat .editor.finder { width: min(36rem, 100%); padding: 0.75rem; }
+.finder input { width: 100%; padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 8px; background: var(--pane); color: var(--ink); font: inherit; }
+.finder .hits { margin: 0.5rem 0 0; padding: 0; list-style: none; max-height: min(26rem, 60vh); overflow-y: auto; }
+.finder .hit { display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.4rem 0.8rem; border: 0; background: transparent; text-align: left; }
+.finder .hit strong { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.finder .hit .hint { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finder .hit:hover { background: var(--hover); }
+.finder .hit.chosen, .finder .hit.chosen .hint { background: var(--active); color: #fff; }
+.finder > .hint { margin: 0.75rem 0.8rem 0.25rem; }

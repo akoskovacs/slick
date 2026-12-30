@@ -2,7 +2,7 @@ using App.Live.Tab, only: [Tab]
 using App.Models.Grant, only: [Grant]
 using App.Models.Grant, as: Grant
 using App.Models.User, only: [User]
-using Spec.Support, only: [World, stepped, shown, fresh, populated]
+using Spec.Support, only: [World, stepped, shown, fresh, populated, meet]
 using App.Models.Organization, only: [OrganizationId]
 using App.Models.Conversation, only: [ConversationId]
 
@@ -181,6 +181,7 @@ describe("App.Live.Profiles, a status") do
   it("shows an emoji Slick offers and a few words beside the name") do
     with Harmat.Connection = fresh() do
       let world = populated()
+      meet(world, world.bob, world.ada)
       let (_, changed) = stepped(world, world.ada, Tab {}, [("event", "status-set"), ("emoji", "🌴"), ("text", "On vacation <till Monday>")])
       Assert.truthy(changed)
       Assert.truthy(shown(world, world.bob, Tab {}).contains?("<span class=\"emblem\" title=\"On vacation &lt;till Monday&gt;\">🌴</span>"))
@@ -191,6 +192,7 @@ describe("App.Live.Profiles, a status") do
   it("takes no emoji Slick does not offer, and takes a status back") do
     with Harmat.Connection = fresh() do
       let world = populated()
+      meet(world, world.bob, world.ada)
       let (odd, oddChanged) = stepped(world, world.ada, Tab {}, [("event", "status-set"), ("emoji", "<img>"), ("text", "x")])
       Assert.falsy(oddChanged)
       Assert.truthy(!odd.dialogProblem.empty?)

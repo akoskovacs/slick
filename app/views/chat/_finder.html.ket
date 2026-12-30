@@ -1,0 +1,22 @@
+---
+params: [typed: String, hits: [Hit]]
+---
+<div class="backdrop">
+  <section class="editor finder" id="editor" role="dialog" aria-modal="true" aria-label="Find people, channels and teams" data-live-hook="Finder">
+    <form data-live="find" data-live-change="find" data-live-pause="80" role="search">
+      <input id="finder-field" name="q" value="<%= typed %>" placeholder="Find people, channels and teams" maxlength="60" autocomplete="off" spellcheck="false" aria-label="Find people, channels and teams" aria-controls="finder-hits">
+    </form>
+    <ul id="finder-hits" class="hits" data-sought="<%= typed %>">
+      <% hits.map do |hit| %>
+        <li><button type="button" class="hit" data-event="<%= hit.action %>" data-<%= hit.subject %>="<%= hit.key %>">
+          <strong><%= hit.caption %></strong>
+          <span class="hint"><%= hit.detail %></span>
+          <% if !hit.unread.empty? %><span class="count" aria-label="<%= hit.unread %> unread"><%= hit.unread %></span><% end %>
+        </button></li>
+      <% end %>
+    </ul>
+    <% if hits.empty? %>
+      <p class="hint">Nothing by that name.</p>
+    <% end %>
+  </section>
+</div>

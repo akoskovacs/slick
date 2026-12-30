@@ -31,7 +31,8 @@ record Entry do
   drafted? : Bool = false
   # How many messages there are not read yet: "3", "99+", or "".
   unread : String = ""
-  # The lines under this one, as markup: a team's channels.
+  # The lines under this one, as markup: a team's channels. They fold away,
+  # and what is unread in them is counted on this line only then.
   nested : String = ""
 end
 

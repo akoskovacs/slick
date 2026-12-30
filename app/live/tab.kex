@@ -9,7 +9,7 @@ using App.Models.Ids, only: [UserId]
 using App.Models.Team, only: [TeamId]
 using App.Models.Attachment, only: [AttachmentId]
 
-type Dialog = NoDialog | ChannelDialog | GroupDialog | PromoteDialog | AdmitDialog | TeamDialog | TeamEditDialog | OrganizationDialog | StatusDialog | ProfileDialog | AccountDialog | BotsDialog
+type Dialog = NoDialog | ChannelDialog | GroupDialog | PromoteDialog | AdmitDialog | TeamDialog | TeamEditDialog | OrganizationDialog | StatusDialog | ProfileDialog | AccountDialog | BotsDialog | FinderDialog
 type View = ConversationView | FilesView | SettingsView
 
 # The administration: the first four are an organization's, the rest the
@@ -44,6 +44,8 @@ record Tab do
   # its last try.
   dialog : Dialog = NoDialog
   dialogProblem : String = ""
+  # What is typed in the finder.
+  finding : String = ""
   notice : String = ""
   # A bot's new token and whose it is: shown while the dialog stays open,
   # and gone with it.
@@ -75,6 +77,7 @@ make Tab do
       retitling?: false,
       dialog: NoDialog,
       dialogProblem: "",
+      finding: "",
       notice: "",
       secret: "",
       secretFor: "",

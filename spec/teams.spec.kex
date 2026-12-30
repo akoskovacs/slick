@@ -1,6 +1,6 @@
 using App.Live.Tab, only: [Tab]
 using App.Models.User, only: [User]
-using Spec.Support, only: [World, stepped, shown, fresh, populated]
+using Spec.Support, only: [World, stepped, shown, fresh, populated, found]
 using App.Models.Message, only: [MessageId]
 
 # Teams from a tab. Each example starts from a world of its own
@@ -193,7 +193,13 @@ describe("App.Views.Chat, a team's channels") do
       Assert.truthy(owned.contains?("🔒 secret"))
       Assert.falsy(owned.contains?("# open"))
 
-      # Eve is not in the team: its public channel is there for her too.
+      # Eve is not in the team: she finds its public channel by name, and it
+      # is there for her while something in it is new, or it is open.
+      Assert.falsy(shown(world, world.eve, Tab {}).contains?("@design-crew"))
+      Assert.truthy(found(world, world.eve, "crew").contains?(line))
+      Assert.falsy(found(world, world.eve, "secret").contains?("secret</strong>"))
+      Assert.truthy(nested(shown(world, world.eve, crew)).contains?(line))
+      stepped(world, world.ada, crew, [("event", "message-send"), ("body", "news")])
       let eves = shown(world, world.eve, Tab {})
       Assert.truthy(nested(eves).contains?(line))
       Assert.falsy(eves.contains?("data-id=\"${secret.conversation}\""))

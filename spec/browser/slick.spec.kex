@@ -109,6 +109,16 @@ foul openChannel(page: Shakespeare.Page, title: String) -> Void or! String do
   Ok(())
 end
 
+# Goes to somebody or something by its name, with the keyboard alone.
+foul findIn(page: Shakespeare.Page, words: String) -> Void or! String do
+  page.locator("button.search").click().try
+  Shakespeare.expect(page.locator("#finder-field")).toBeVisible()
+  page.locator("#finder-field").fill(words).try
+  page.locator("#finder-field").press("Enter").try
+  Shakespeare.expect(page.locator("#editor")).toHaveCount(0)
+  Ok(())
+end
+
 foul visit(page: Shakespeare.Page, entry: String) -> Void or! String do
   page.locator(".sidebar .entries button").withText(entry).click().try
   Shakespeare.expect(page.locator(".sidebar .entries button.current").withText(entry)).toBeVisible()
@@ -358,7 +368,8 @@ describe("Slick in a browser, two people at once") do
         signIn(bob, fixture.base, "bob@example.com").try
         signIn(eve, fixture.base, "eve@example.com").try
         visit(eve, "general").try
-        visit(bob, "Eve").try
+        findIn(bob, "eve").try
+        Shakespeare.expect(bob.locator(".pane .title-button")).toContainText("Eve")
         bob.locator(".pane .composer textarea[name=body]").write("psst").try
         bob.locator(".pane .composer textarea[name=body]").press("Enter").try
         let fromBob = eve.locator(".sidebar .entries.people button").withText("Bob")
@@ -378,6 +389,7 @@ describe("Slick in a browser, two people at once") do
         let eve = bob.newPage().try
         signIn(bob, fixture.base, "bob@example.com").try
         signIn(eve, fixture.base, "eve@example.com").try
+        findIn(eve, "bob").try
         bob.locator("#account summary").click().try
         bob.getByRole("button", "Set a status…").click().try
         bob.locator("#editor select[name=emoji]").select("🎯").try
@@ -398,6 +410,30 @@ describe("Slick in a browser, two people at once") do
 end
 
 describe("Slick in a browser, organizing") do
+  it("folds a team's channels away, and keeps them so") do
+    withSlickServer(true) do |fixture|
+      Shakespeare.withPage(fixture.options) do |ada|
+        signIn(ada, fixture.base, "ada@example.com").try
+        ada.locator("button[title='New team']").click().try
+        ada.locator("#editor input[name=name]").fill("Design").try
+        ada.locator("#editor button[type=submit]").click().try
+        Shakespeare.expect(ada.locator("#editor")).toHaveCount(0)
+        ada.locator("button[title='New channel']").click().try
+        ada.locator("#editor input[name=title]").fill("brand").try
+        ada.locator("#editor select[name=team]").select("@design").try
+        ada.locator("#editor button[type=submit]").click().try
+        let brand = ada.locator(".entries.nested button").withText("brand")
+        Shakespeare.expect(brand).toBeVisible()
+        ada.evaluate("(() => { document.querySelector('.fold > summary').click(); return true; })()").try
+        Shakespeare.expect(ada.locator(".fold[open]")).toHaveCount(0)
+        ada.goto("${fixture.base}/").try
+        Shakespeare.expect(ada.locator(".fold")).toHaveCount(1)
+        Shakespeare.expect(ada.locator(".fold[open]")).toHaveCount(0)
+        Ok(())
+      end
+    end
+  end
+
   it("invites somebody who has registered, and explains who has not") do
     withSlickServer(true) do |fixture|
       Shakespeare.withPage(fixture.options) do |page|

@@ -123,8 +123,9 @@ Notes and deliberate choices:
   do the organization's admins, for every channel they can read. Owning it gives a team's members a part in
   it, not its management. `#general` is managed by
   the organization's admins alone.
-- A team's channels are listed under the team in the sidebar, for whoever can
-  read them, in the team or not.
+- A team's channels are listed under the team in the sidebar. A team somebody
+  is not in is there while a channel of it they can read has something new,
+  a draft, or is open; they find the rest by name, from the top bar.
 - **Teams** can own private channels, so who is in one is an admin's to say.
   Anybody may leave.
 - A **private chat or group chat** is for the people in it alone. No role

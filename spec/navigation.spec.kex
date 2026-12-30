@@ -1,11 +1,80 @@
 using App.Live.Tab, only: [Tab]
-using Spec.Support, only: [World, stepped, shown, fresh, populated]
+using Spec.Support, only: [World, stepped, shown, fresh, populated, found, meet]
 using App.Models.Ids, only: [UserId]
 using App.Models.Message, only: [MessageId]
 using App.Models.Team, only: [TeamId]
 
 # What a tab shows apart from what is stored, and where an address takes
 # it. Each example starts from a world of its own (Spec.Support).
+
+describe("The finder") do
+  it("finds people, channels, teams and organizations by any part of their name") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      stepped(world, world.ada, Tab {}, [("event", "channel-create"), ("title", "random-talk")])
+      stepped(world, world.ada, Tab {}, [("event", "team-create"), ("name", "Design Crew")])
+      let user = "data-event=\"direct-open\" data-user=\"${world.bob.id}\""
+      Assert.truthy(found(world, world.ada, "BO").contains?(user))
+      Assert.truthy(found(world, world.ada, "bob@example").contains?(user))
+      Assert.truthy(found(world, world.ada, "@bob").contains?(user))
+      Assert.falsy(found(world, world.ada, "eve").contains?(user))
+      Assert.truthy(found(world, world.ada, "talk").contains?("# random-talk</strong>"))
+      Assert.truthy(found(world, world.ada, "#random").contains?("# random-talk</strong>"))
+      Assert.truthy(found(world, world.ada, "crew design").contains?("@design-crew</strong>"))
+      Assert.truthy(found(world, world.ada, "oth").contains?("data-event=\"organization-switch\""))
+      Assert.truthy(found(world, world.ada, "zzz").contains?("Nothing by that name."))
+    end
+  end
+
+  it("puts what starts with the words before what only has them") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      ["my-ops", "drops", "ops-news", "ops"].each do |title|
+        stepped(world, world.ada, Tab {}, [("event", "channel-create"), ("title", title)])
+        ()
+      end
+      let order = found(world, world.ada, "ops").split("<strong>").drop(1).map { |hit| hit.split("<").first.or("") }
+      Assert.equal(order, ["# ops", "# ops-news", "# my-ops", "# drops"])
+    end
+  end
+
+  it("finds nothing of an organization somebody is not in, nor a channel closed to them") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      stepped(world, world.ada, Tab {}, [("event", "channel-create"), ("title", "hush"), ("access", "private")])
+      Assert.truthy(found(world, world.ada, "hush").contains?("🔒 hush</strong>"))
+      Assert.truthy(found(world, world.bob, "hush").contains?("Nothing by that name."))
+      Assert.truthy(found(world, world.mal, "bob").contains?("Nothing by that name."))
+      Assert.truthy(found(world, world.mal, "acme").contains?("Nothing by that name."))
+      Assert.truthy(found(world, world.bob, "other").contains?("Nothing by that name."))
+    end
+  end
+
+  it("shows what is typed as it was typed, and forgets it once closed") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let open = Tab { dialog: App.Live.Tab.FinderDialog }
+      let (typed, changed) = stepped(world, world.ada, open, [("event", "find"), ("q", "<b>\"")])
+      Assert.falsy(changed)
+      Assert.truthy(shown(world, world.ada, typed).contains?("data-sought=\"&lt;b&gt;&quot;\""))
+      let (closed, _) = stepped(world, world.ada, typed, [("event", "cancel")])
+      Assert.equal(closed, Tab {})
+      let (idle, _) = stepped(world, world.ada, Tab {}, [("event", "find"), ("q", "bob")])
+      Assert.equal(idle, Tab {})
+    end
+  end
+
+  it("leaves who somebody never talked to out of the sidebar, and not who they did") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let line = "data-user=\"${world.eve.id}\""
+      Assert.falsy(shown(world, world.bob, Tab {}).contains?(line))
+      meet(world, world.eve, world.bob)
+      Assert.truthy(shown(world, world.bob, Tab {}).contains?(line))
+      Assert.falsy(shown(world, world.ada, Tab {}).contains?(line))
+    end
+  end
+end
 
 describe("App.Live.Navigation") do
   it("opens a dialog a tab has by name, and no other") do

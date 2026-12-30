@@ -1,6 +1,6 @@
 using App.Live.Tab, only: [Tab]
 using App.Models.User, only: [User]
-using Spec.Support, only: [World, stepped, shown, fresh, populated]
+using Spec.Support, only: [World, stepped, shown, fresh, populated, meet, found]
 
 # The bots dialog. Each example starts from a world of its own
 # (Spec.Support).
@@ -22,6 +22,7 @@ describe("App.Live.Bots, making one") do
       Assert.truthy(dialog.contains?(made.secret))
       Assert.truthy(dialog.contains?("deploy-bot"))
       Assert.falsy(shown(world, world.ada, Tab {}).contains?(made.secret))
+      meet(world, world.ada, bot)
       Assert.truthy(shown(world, world.ada, Tab {}).contains?("class=\"flag\">BOT"))
       Assert.truthy(bot.bot?)
       Assert.equal(bot.ownerId, world.bob.id)
@@ -52,13 +53,15 @@ describe("App.Live.Bots, making one") do
     end
   end
 
-  it("lists a person's own bots under Bots, and everyone else's among the people") do
+  it("lists a person's own bots under Bots, and everyone else's among the people they talk to") do
     with Harmat.Connection = fresh() do
       let world = populated()
-      createBot(world, world.bob, Tab {}, "deploy-bot", "me")
+      let (_, bot) = createBot(world, world.bob, Tab {}, "deploy-bot", "me")
       let bobs = shown(world, world.bob, Tab {}).split("<h2>Bots</h2>")
       Assert.falsy(bobs.first.or("").contains?(">deploy-bot"))
       Assert.truthy(bobs.drop(1).first.or("").contains?(">deploy-bot"))
+      Assert.falsy(shown(world, world.ada, Tab {}).contains?(">deploy-bot"))
+      meet(world, world.ada, bot)
       let adas = shown(world, world.ada, Tab {}).split("<h2>Bots</h2>")
       Assert.truthy(adas.first.or("").contains?(">deploy-bot"))
       Assert.falsy(adas.drop(1).first.or("").contains?(">deploy-bot"))
@@ -155,11 +158,11 @@ describe("App.Live.Bots, adding one to an organization") do
     with Harmat.Connection = fresh() do
       let world = populated()
       let (_, bot) = createBot(world, world.ada, Tab {}, "ada-bot", "me")
-      Assert.falsy(shown(world, world.mal, Tab {}).contains?(">ada-bot"))
+      Assert.falsy(found(world, world.mal, "ada-bot").contains?("ada-bot</strong>"))
       let (added, changed) = stepped(world, world.ada, world.other, [("event", "bot-add"), ("id", bot.id.as(String))])
       Assert.truthy(changed)
       Assert.equal(added.dialog, App.Live.Tab.BotsDialog)
-      Assert.truthy(shown(world, world.mal, Tab {}).contains?(">ada-bot"))
+      Assert.truthy(found(world, world.mal, "ada-bot").contains?("ada-bot</strong>"))
     end
   end
 
