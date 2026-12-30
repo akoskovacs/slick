@@ -74,11 +74,15 @@ let pane(tab: Tab, me: User, sidebar: Sidebar) -> String do
     Door { key: "people", caption: sidebar.organization.name, current?: !everywhere? },
     Door { key: "accounts", caption: "Server", current?: everywhere? }
   ]
+  let shown = everywhere? then server else own
+  # The section's own element, by its key: each starts at its top.
+  let place = shown.find(&.current?).map(&.key).or("")
   # While a dialog is open over it, a secret is the dialog's to show.
   let secret = tab.dialog == App.Live.Tab.NoDialog then tab.secret else ""
   framePartial(
     sidebar.serverAdmin? then scopes else [],
-    everywhere? then server else own,
+    shown,
+    place,
     secret,
     tab.section == BotsSection then "The token for ${tab.secretFor}" else tab.secretFor,
     content(tab.section, tab, me, sidebar)

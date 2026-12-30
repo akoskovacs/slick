@@ -1,5 +1,5 @@
 ---
-params: [scopes: [Door], doors: [Door], secret: String, secretFor: String, content: String]
+params: [scopes: [Door], doors: [Door], open: String, secret: String, secretFor: String, content: String]
 ---
 <section class="pane administration">
   <header class="heading">
@@ -22,7 +22,7 @@ params: [scopes: [Door], doors: [Door], secret: String, secretFor: String, conte
       <% end %>
     </nav>
   </header>
-  <div class="settings-scroll">
+  <div class="settings-scroll" id="section-<%= open %>">
     <div class="admin">
       <% if !secret.empty? %>
         <div class="secret" role="status">

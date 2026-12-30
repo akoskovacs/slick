@@ -817,9 +817,10 @@ select:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 .accounts { margin: 0; padding: 0; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.7rem 1.25rem; }
 .account + .account { border-top: 1px solid var(--line); }
-.account-who { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.account-who { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
 .account-who .hint { display: block; margin: 0; }
 .account-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.4rem; margin-left: auto; }
+.account-actions .quiet { padding: 0.4rem 0.5rem; }
 .account-remove summary { cursor: pointer; padding: 0.4rem 0.5rem; font-size: 0.9rem; color: var(--muted); }
 .tag { margin-left: 0.4rem; padding: 0.1rem 0.5rem; border-radius: 99px; font-size: 0.75rem; background: var(--accent-soft); }
 .tag.warn { background: var(--owed-soft); color: var(--owed); }

@@ -535,6 +535,7 @@ describe("Slick in a browser, administering the server") do
 
         signIn(ada, fixture.base, "ada@example.com").try
         openAdministration(ada, "settings").try
+        Shakespeare.expect(ada.locator("#section-settings")).toHaveCount(1)
         ada.locator("input[name=registration][value=anyone]").click().try
         ada.getByRole("button", "Save changes").click().try
         Shakespeare.expect(ada.locator(".notice")).toHaveText("Settings saved.")
