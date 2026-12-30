@@ -5,4 +5,6 @@
 # the module that declares the record is loaded. This loads every module in
 # app/models; a file's name, capitalized, has to be its module's. Remove it
 # once package.kex requires a Kex with the fix.
-FS.Directory.list("app/models").or([]).map { |file| BEAM.code.ensure_loaded(BEAM.erlang.binary_to_atom("Kex.App.Models." + file.replace(".kex", "").capitalize)) }.count
+IO.printLine("Models ${FS.Directory.list("app/models").or([]).map do |file|
+    BEAM.code.ensure_loaded(BEAM.erlang.binary_to_atom("Kex.App.Models." + file.replace(".kex", "").capitalize))
+end.map { |_, n| "${n}" }.join(", ")} are loaded...")
