@@ -3,6 +3,7 @@
 # belongs is `DB.Repositories.Attachments`'.
 module App.Controllers.Files
 
+using Metro.Storage, only: [Blob]
 using Metro.WebRequest, only: [WebRequest]
 using App.Controllers.Application, only: [userFor]
 using DB.Repositories.Attachments, as: Attachments
@@ -19,7 +20,7 @@ foul uploaded(request) do
   let user = userFor(request)
   match Metro.Storage.received(request) do
     Error(reason) => return request.json(422, {"error": reason})
-    Ok(blob) => match Attachments.create(user.id, blob) do
+    Ok(blob) => match Attachments.create(user.id, known(blob)) do
       Ok(file) => do
         let answer : {String: Any} = {"file": file.id, "name": file.filename, "type": file.contentType, "size": file.byteSize}
         return request.json(200, answer)
@@ -38,7 +39,7 @@ foul fetched(request) do
   let user = userFor(request)
   match Attachments.find(request.param("id").or("").as(AttachmentId)) do
     Ok(Just(file)) => do
-      return request.plain(404, "Not Found") if !file.availableTo?(user.id) || !readable?(user, file)
+      return request.plain(404, "Not Found") if !file.availableTo?(user) || !readable?(user, file)
       return Metro.Storage.served(request, file.blob)
     end
     _ => return request.plain(404, "Not Found")
@@ -46,6 +47,15 @@ foul fetched(request) do
 end
 
 private do
+  # What a file is by its name, when whoever sent it does not say: Kex's own
+  # HTTP client calls everything it sends "application/octet-stream".
+  let known(blob: Blob) -> Blob do
+    return blob if blob.contentType != "application/octet-stream"
+
+    let named = Metro.Static.mimeType(blob.filename).split(";").first.or(blob.contentType)
+    Blob { ...blob, contentType: named }
+  end
+
   # Whether a bot may read the message a file was sent with; people, and
   # whoever sent it, always may.
   foul readable?(user: User, file: Attachment) -> Bool do

@@ -328,6 +328,9 @@ describe("A bot's files") do
         Assert.truthy(told(sent).contains?("\"name\":\"notes.txt\""))
         Assert.truthy(shown(world, world.bob, world.acme).contains?("href=\"/files/${first}\""))
         Assert.equal(told(asked(site, "GET", "/api/files/${first}", token, [], "")), "what it says")
+        # Kex's HTTP client says of nothing what it is: its name does.
+        let picture = asked(site, "POST", "/api/files", token, [("Content-Type", "application/octet-stream"), ("X-Filename", "a.png")], "x")
+        Assert.truthy(told(picture).contains?("\"type\":\"image/png\""))
         # Once, and only its own.
         Assert.equal(asked(site, "POST", messages, token, JSONED, "{\"body\":\"again\",\"files\":[\"${first}\"]}").code, 422)
 
