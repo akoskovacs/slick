@@ -132,6 +132,12 @@ make User do
       .or("the bot")
   end
 
+  # Whether this person may create an organization.
+  foul canCreateOrganization? -> Bool do
+    return true if @serverAdmin?
+    App.Services.Settings.open?(App.Services.Settings.OrganizationCreation)
+  end
+
   # Creates an organization founded by this person, with its first channel.
   createOrganization :> String -> String -> Organization or! String
   foul createOrganization(name, slug) do
@@ -283,7 +289,7 @@ make User do
     end
   end
 
-  # Whether this person may make a channel or team in an organization.
+  # Whether this person may make a channel in an organization.
   foul canCreate?(organizationId: OrganizationId) -> Bool do
     return true if @serverAdmin?
     let at = role(Grant.OrganizationResource, organizationId.as(GrantResourceId))
@@ -297,9 +303,10 @@ make User do
     role(Grant.OrganizationResource, organizationId.as(GrantResourceId)) == Just(Grant.Admin)
   end
 
-  # Whether this person may read a conversation.
+  # Whether this person may read a conversation. A server administrator may
+  # read every channel, and no chat they are not in.
   foul canRead?(conversation: Conversation) -> Bool do
-    return true if @serverAdmin?
+    return true if !conversation.personal? && @serverAdmin?
     if conversation.direct?
       return conversation.firstUser == @id || conversation.secondUser == @id
     end
@@ -311,7 +318,7 @@ make User do
 
   # Whether this person may say something in a conversation.
   foul canWrite?(conversation: Conversation) -> Bool do
-    return true if @serverAdmin?
+    return true if !conversation.personal? && @serverAdmin?
     if conversation.direct?
       return conversation.firstUser == @id || conversation.secondUser == @id
     end

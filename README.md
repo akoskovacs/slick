@@ -61,8 +61,10 @@ client-side application: the browser shows markup and sends events.
   every other session out.
 - **Administration.** At `/admin`, a server administrator suspends and restores
   accounts, resets passwords, names other administrators, and looks after
-  every bot and its token. Settings there say whether anyone can register,
-  or only people with an invitation link. `tey admin <email>` makes the
+  every bot and its token. Settings there say who can make an
+  account and who can create an organization: unless changed, people with an
+  invitation link, and server administrators. The first account and the first
+  organization of a new server are anyone's. `tey admin <email>` makes the
   first one.
 
 The search box in the top bar is not wired to anything yet.

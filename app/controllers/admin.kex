@@ -73,14 +73,10 @@ end
 
 foul settingsPage(request: WebRequest) -> WebRequest = showSettings(request, 200, Admin.Outcome {})
 
-# Saves who can make an account; an answer that is neither changes nothing.
+# Saves who may do what; an answer that is not one of the choices changes
+# nothing.
 foul saveSettings(request: WebRequest) -> WebRequest do
-  let saved = match request.field("registration").or("") do
-    "open"    => Settings.setRegistration(true)
-    "invited" => Settings.setRegistration(false)
-    _         => Error("Choose who can make an account.")
-  end
-  match saved do
+  match save(allowed(request, "registration"), allowed(request, "organizations")) do
     Ok(_)         => showSettings(request, 200, Admin.Outcome { notice: "Saved." })
     Error(reason) => showSettings(request, 422, Admin.Outcome { problem: reason })
   end
@@ -88,7 +84,31 @@ end
 
 private do
   foul showSettings(request: WebRequest, status: Integer, outcome: Admin.Outcome) -> WebRequest do
-    page(request, status, Admin.settings(userFor(request).shown, Settings.registrationOpen?, outcome))
+    page(request, status, Admin.settings(
+      userFor(request).shown,
+      Settings.anyone?(Settings.Registration),
+      Settings.anyone?(Settings.OrganizationCreation),
+      outcome
+    ))
+  end
+
+  # Whether a field of the settings lets anyone; `None` when it says neither.
+  let allowed(request: WebRequest, field: String) -> Bool? do
+    match request.field(field).or("") do
+      "anyone"     => Just(true)
+      "restricted" => Just(false)
+      _            => None
+    end
+  end
+
+  foul save(registration: Bool?, organizations: Bool?) -> Integer or! String do
+    match (registration, organizations) do
+      (Just(accounts), Just(creation)) => do
+        Settings.allowAnyone(Settings.Registration, accounts).try
+        Settings.allowAnyone(Settings.OrganizationCreation, creation)
+      end
+      _                                => Error("Choose one answer for each setting.")
+    end
   end
 
   let PEOPLE = "/admin"

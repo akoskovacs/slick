@@ -47,3 +47,11 @@ foul all() -> [Organization] or! String do
     .orderBy([:name, :id])
     .all(as: Organization)
 end
+
+# Whether there is no organization yet.
+foul none? -> Bool do
+  Database.select([:id]).from(DB.Schema.Organizations.table)
+    .first
+    .map(&.none?)
+    .or(false)
+end

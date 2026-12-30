@@ -53,6 +53,8 @@ record Sidebar do
   serverAdmins : [UserId] = []
   administrator : Bool = false
   serverAdmin? : Bool = false
+  # Whether they may create an organization.
+  founder? : Bool = false
 end
 
 # The conversation a tab shows, and what is beside it; `Pane {}` when it

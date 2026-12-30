@@ -1,11 +1,12 @@
 ---
-params: [who: String, email: String, problem: String, bar: String]
+params: [who: String, email: String, problem: String, bar: String, founder?: Bool]
 ---
 <%== bar %>
 <div class="welcome" data-live-path="/" data-live-title="Slick">
   <section class="editor">
     <h1>Welcome, <%= who %></h1>
-    <p>You are not in an organization yet. Create one, or ask somebody in one to add <strong><%= email %></strong>: this page will change when they do.</p>
+    <p>You are not in an organization yet. <% if founder? %>Create one, or ask<% else %>Ask<% end %> somebody in one to add <strong><%= email %></strong>: this page will change when they do.</p>
+    <% if founder? %>
     <form class="asking" data-live="organization-create" data-live-quiet>
       <input id="organization-box" name="name" placeholder="Acme" maxlength="40" autocomplete="off" autofocus>
       <% if !problem.empty? %>
@@ -13,5 +14,6 @@ params: [who: String, email: String, problem: String, bar: String]
       <% end %>
       <div class="actions"><button type="submit" class="primary">Create organization</button></div>
     </form>
+    <% end %>
   </section>
 </div>

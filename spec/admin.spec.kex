@@ -148,16 +148,23 @@ describe("The administration") do
     end
   end
 
-  it("leaves registration open to anyone, or to invitations only") do
+  it("takes the first account from anyone, and the next by invitation only") do
+    with Harmat.Connection = fresh() do
+      let form = { |name: String| "name=${name}&email=${name}%40example.com&password=correct+horse&password_confirmation=correct+horse" }
+      Assert.equal(visit("", "/register").code, 200)
+      Assert.equal(submit("", "/register", form("ada")).code, 303)
+      Assert.equal(visit("", "/register").code, 403)
+      Assert.equal(submit("", "/register", form("zed")).code, 403)
+    end
+  end
+
+  it("leaves registration to invitations, or opens it to anyone") do
     with Harmat.Connection = fresh() do
       let world = administered
       let ada = sessionOf("ada@example.com")
       let form = "name=Zed&email=zed%40example.com&password=correct+horse&password_confirmation=correct+horse"
-      Assert.equal(visit("", "/register").code, 200)
-      Assert.truthy(text(visit("", "/signin")).contains?("/register"))
-      Assert.equal(submit(sessionOf("bob@example.com"), "/admin/settings", "registration=invited").code, 404)
-
-      Assert.equal(submit(ada, "/admin/settings", "registration=invited").code, 200)
+      let anyone = "registration=anyone&organizations=restricted"
+      Assert.equal(submit(sessionOf("bob@example.com"), "/admin/settings", anyone).code, 404)
       Assert.equal(visit("", "/register").code, 403)
       Assert.equal(submit("", "/register", form).code, 403)
       Assert.falsy(text(visit("", "/signin")).contains?("/register"))
@@ -168,10 +175,14 @@ describe("The administration") do
       let Just(invitation) = App.Services.Invitations.currentFor(world.acme.organization)
       Assert.equal(submit("", "/join/${invitation.token}", form).code, 303)
 
-      Assert.equal(submit(ada, "/admin/settings", "registration=perhaps").code, 422)
+      Assert.equal(submit(ada, "/admin/settings", "registration=anyone&organizations=perhaps").code, 422)
       Assert.equal(visit("", "/register").code, 403)
-      submit(ada, "/admin/settings", "registration=open")
+      Assert.equal(submit(ada, "/admin/settings", anyone).code, 200)
       Assert.equal(visit("", "/register").code, 200)
+      Assert.truthy(text(visit("", "/signin")).contains?("/register"))
+      submit(ada, "/admin/settings", "registration=restricted&organizations=anyone")
+      Assert.equal(visit("", "/register").code, 403)
+      Assert.truthy(world.bob.canCreateOrganization?)
     end
   end
 

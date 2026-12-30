@@ -2,26 +2,34 @@
 # /admin/settings. Each is read when it is needed: a change holds at once.
 module App.Services.Settings
 
+using DB.Repositories.Organizations, as: Organizations
 using DB.Repositories.Settings, as: Settings
+using DB.Repositories.Users, as: Users
+using Harmat.Database, as: Database
 
-# Whether anyone may make an account, as they may until it is changed. When
-# not, an invitation's link is the way in. A setting that cannot be read
-# lets nobody in.
-foul registrationOpen? -> Bool do
-  match Settings.find(REGISTRATION) do
-    Ok(None)        => true
-    Ok(Just(value)) => value == OPEN
-    Error(_)        => false
-  end
+# What anyone may be let do, and is not until an administrator says so: make
+# an account without an invitation, and create an organization.
+type Permission = Registration | OrganizationCreation
+
+# Whether anyone may do it now. On a new server the first one may: the first
+# account and the first organization have nobody to ask.
+foul open?(permission: Permission) -> Bool = anyone?(permission) || first?(permission)
+
+# Whether it is set to anyone. A setting that cannot be read is not.
+foul anyone?(permission: Permission) -> Bool do
+  Settings.find(Database.spelled(permission)) == Ok(Just(ANYONE))
 end
 
-# Opens registration to anyone, or leaves it to invitations.
-foul setRegistration(open?: Bool) -> Integer or! String do
-  Settings.set(REGISTRATION, open? then OPEN else INVITED)
+# Lets anyone do it, or not.
+foul allowAnyone(permission: Permission, anyone?: Bool) -> Integer or! String do
+  Settings.set(Database.spelled(permission), anyone? then ANYONE else RESTRICTED)
 end
 
 private do
-  let REGISTRATION = "registration"
-  let OPEN         = "open"
-  let INVITED      = "invited"
+  let ANYONE     = "anyone"
+  let RESTRICTED = "restricted"
+
+  first? : Permission -> Bool
+  foul first?(Registration)         = Users.none?
+  foul first?(OrganizationCreation) = Organizations.none?
 end

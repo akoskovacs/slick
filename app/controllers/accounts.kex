@@ -25,14 +25,14 @@ foul signOut(request) do
 end
 
 foul registrationPage(request: WebRequest) -> WebRequest do
-  return refuseRegistration(request) if !Settings.registrationOpen?
+  return refuseRegistration(request) if !Settings.open?(Settings.Registration)
 
   page(request, 200, App.Views.Auth.register("", "", []))
 end
 
 register : WebRequest -> WebRequest
 foul register(request) do
-  return refuseRegistration(request) if !Settings.registrationOpen?
+  return refuseRegistration(request) if !Settings.open?(Settings.Registration)
 
   let name = request.param("name").or("")
   let email = request.param("email").or("")
@@ -80,7 +80,7 @@ end
 
 private do
   foul showSignIn(request: WebRequest, status: Integer, email: String, problems: [String]) -> WebRequest do
-    page(request, status, App.Views.Auth.signin(email, problems, Settings.registrationOpen?))
+    page(request, status, App.Views.Auth.signin(email, problems, Settings.open?(Settings.Registration)))
   end
 
   foul refuseRegistration(request: WebRequest) -> WebRequest = page(request, 403, App.Views.Auth.closed)

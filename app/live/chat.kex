@@ -43,7 +43,7 @@ let WINDOW = 200
 markup : Server<Presence> -> User -> Tab -> String
 foul markup(statuses, user, tab) do
   match user.home(tab.organization) do
-    None => return App.Views.Chat.welcome(tab, user, user.serverAdmin?)
+    None => return App.Views.Chat.welcome(tab, user, user.serverAdmin?, user.canCreateOrganization?)
     Just(organization) => do
       let marks : [Reading] = Readings.marks(user.id).or([])
       let sidebar = sidebarOf(statuses, user, tab, organization)
@@ -88,7 +88,8 @@ private do
       drafts: Drafts.pending(user.id).or([]),
       roles: roles,
       administrator: user.canManage?(organization.id),
-      serverAdmin?: user.serverAdmin?
+      serverAdmin?: user.serverAdmin?,
+      founder?: user.canCreateOrganization?
     }
   end
 

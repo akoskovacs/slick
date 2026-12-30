@@ -18,15 +18,17 @@ params: [crew: Crew, mates: String, rooms: String, candidates: String]
       <div class="actions">
         <% if crew.mine? %>
           <button type="button" data-event="team-leave">Leave</button>
-        <% else %>
+        <% elif crew.manager? %>
           <button type="button" class="primary" data-event="team-join">Join</button>
         <% end %>
-        <button type="button" data-event="dialog-open" data-dialog="team-edit">Edit team</button>
+        <% if crew.manager? %>
+          <button type="button" data-event="dialog-open" data-dialog="team-edit">Edit team</button>
+        <% end %>
       </div>
     <% end %>
     <h3>Members</h3>
     <ul class="mates"><%== mates %></ul>
-    <% if !crew.synced? && !candidates.empty? %>
+    <% if crew.manager? && !crew.synced? && !candidates.empty? %>
       <form class="asking add-mate" data-live="team-add" data-live-quiet>
         <select name="person" aria-label="Somebody to add">
           <%== candidates %>

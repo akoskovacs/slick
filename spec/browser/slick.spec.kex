@@ -425,13 +425,14 @@ describe("Slick in a browser, organizing") do
   it("creates a team and adds somebody to it") do
     withSlickServer(true) do |fixture|
       Shakespeare.withPage(fixture.options) do |page|
-        signIn(page, fixture.base, "bob@example.com").try
+        signIn(page, fixture.base, "ada@example.com").try
+        page.locator(".rail button[title='Acme Corp']").click().try
         page.locator("button[title='New team']").click().try
         page.locator("#editor input[name=name]").fill("Design").try
         page.locator("#editor input[name=handle]").fill("design").try
         page.locator("#editor button[type=submit]").click().try
         Shakespeare.expect(page.locator(".team h2")).toHaveText("@design")
-        Shakespeare.expect(page.locator(".team .mates")).toContainText("Bob")
+        Shakespeare.expect(page.locator(".team .mates")).toContainText("Ada")
         page.locator(".team select[name=person]").select("Eve").try
         page.locator(".team .add-mate button[type=submit]").click().try
         Shakespeare.expect(page.locator(".team .mates button[title='Take Eve out of the team']")).toBeVisible()
@@ -498,26 +499,34 @@ describe("Slick in a browser, administering the server") do
     end
   end
 
-  it("closes registration in Settings") do
+  it("opens registration in Settings, and closes it again") do
     withSlickServer(true) do |fixture|
       makeAdministrator(fixture, "ada@example.com")
       Shakespeare.withPage(fixture.options) do |ada|
         let guest = ada.newPage().try
-        guest.goto("${fixture.base}/signin").try
-        Shakespeare.expect(guest.locator("a[href='/register']")).toHaveCount(1)
+        guest.goto("${fixture.base}/register").try
+        Shakespeare.expect(guest.locator("main")).toContainText("Registration is closed")
 
         signIn(ada, fixture.base, "ada@example.com").try
         openAdministration(ada).try
         ada.locator(".admin-tabs a[href='/admin/settings']").click().try
-        ada.locator("input[value=invited]").click().try
+        ada.locator("input[name=registration][value=anyone]").click().try
         ada.getByRole("button", "Save").click().try
         Shakespeare.expect(ada.locator(".notice")).toHaveText("Saved.")
-        Shakespeare.expect(ada.locator("input[value=invited]:checked")).toHaveCount(1)
-
-        guest.goto("${fixture.base}/signin").try
-        Shakespeare.expect(guest.locator("a[href='/register']")).toHaveCount(0)
+        Shakespeare.expect(ada.locator("input[name=registration][value=anyone]:checked")).toHaveCount(1)
         guest.goto("${fixture.base}/register").try
-        Shakespeare.expect(guest.locator("main")).toContainText("Registration is closed")
+        Shakespeare.expect(guest.locator("input[name=password_confirmation]")).toBeVisible()
+
+        # A fresh page, so that "Saved." can only be of the next change.
+        ada.locator(".admin-tabs a[href='/admin/settings']").click().try
+        Shakespeare.expect(ada.locator(".notice")).toHaveCount(0)
+        ada.locator("input[name=registration][value=restricted]").click().try
+        ada.getByRole("button", "Save").click().try
+        Shakespeare.expect(ada.locator(".notice")).toHaveText("Saved.")
+        Shakespeare.expect(ada.locator("input[name=registration][value=restricted]:checked")).toHaveCount(1)
+        guest.goto("${fixture.base}/signin").try
+        Shakespeare.expect(guest.locator("form.credentials")).toBeVisible()
+        Shakespeare.expect(guest.locator("a[href='/register']")).toHaveCount(0)
         guest.close
         Ok(())
       end

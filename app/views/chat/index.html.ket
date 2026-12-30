@@ -1,5 +1,5 @@
 ---
-params: [failure: String, notice: String, rail: String, organization: String, administrator?: Bool, channels: String, people: String, robots: String, teams: String, bar: String, pane: String, dialog: String, place: String, caption: String]
+params: [failure: String, notice: String, rail: String, organization: String, administrator?: Bool, founder?: Bool, channels: String, people: String, robots: String, teams: String, bar: String, pane: String, dialog: String, place: String, caption: String]
 ---
 <%== bar %>
 <% if !failure.empty? %>
@@ -11,7 +11,9 @@ params: [failure: String, notice: String, rail: String, organization: String, ad
 <div class="workspace" data-live-path="<%= place %>" data-live-title="<%= caption %>">
   <nav class="rail" aria-label="Organizations">
     <%== rail %>
-    <button type="button" class="badge add" data-event="dialog-open" data-dialog="organization" title="Create an organization">+</button>
+    <% if founder? %>
+      <button type="button" class="badge add" data-event="dialog-open" data-dialog="organization" title="Create an organization">+</button>
+    <% end %>
   </nav>
   <nav class="sidebar">
     <div class="organization">
@@ -32,7 +34,9 @@ params: [failure: String, notice: String, rail: String, organization: String, ad
     <ul class="entries people"><%== people %></ul>
     <div class="sidebar-head">
       <h2>Teams</h2>
-      <button type="button" class="quiet" data-event="dialog-open" data-dialog="team" title="New team">+</button>
+      <% if administrator? %>
+        <button type="button" class="quiet" data-event="dialog-open" data-dialog="team" title="New team">+</button>
+      <% end %>
     </div>
     <ul class="entries"><%== teams %></ul>
     <div class="sidebar-head">

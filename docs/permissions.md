@@ -101,16 +101,24 @@ The matrix (read = "the highest role that allows the action"):
 | write a conversation | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✗ |
 | create a channel | ✓ | ✓ | ✓ | ✗ | — | — | — |
 | manage a conversation (topic, members, bot access, delete) | ✓ | ✓ | ✗ | ✗ | ✓ | ✗ | ✗ |
-| create a team | ✓ | ✓ | ✓ | ✗ | — | — | — |
+| create a team | ✓ | ✓ | ✗ | ✗ | — | — | — |
 | manage a team (members, name) | ✓ | ✓ | ✗ | ✗ | — | — | — |
 | manage the organization (invite, bots, teams, channels) | ✓ | ✓ | ✗ | ✗ | — | — | — |
-| create an organization | ✓ | ✓ | ✓ | — | — | — | — |
+| create an organization | ✓ | set | set | — | — | — | — |
 | manage the server (organizations, users) | ✓ | ✗ | ✗ | ✗ | — | — | — |
 
 Notes and deliberate choices:
 
 - **"manage a conversation"** and **"manage the organization"** are the two
   new powers. Today any member has both; after this, only admins do.
+- **"set"** is a setting at `/admin/settings`. Out of the box only a server
+  admin creates organizations and only an invitation link makes an account,
+  but for the first of each on a new server.
+- **Teams** can own private channels, so who is in one is an admin's to say.
+  Anybody may leave.
+- A **private chat or group chat** is for the people in it alone. No role
+  reads or writes one from outside, a server admin's included; "private
+  conversation" above is a private channel.
 - **Read-only** means exactly that — read, never write — at whatever scope
   it is granted. A channel-level `read-only` grant overrides an org-level
   `member` for that channel.

@@ -42,9 +42,10 @@ let people(who: String, sought: String, people: [Person], outcome: Outcome) -> S
   frame("People", who, outcome) { peopleTable(sought, people) }
 end
 
-# The settings of the server; `open?` is whether anyone may register.
-let settings(who: String, open?: Bool, outcome: Outcome) -> String do
-  frame("Settings", who, outcome) { settingsForm(open?) }
+# The settings of the server: whether anyone may register, and whether
+# anyone may create an organization.
+let settings(who: String, registration?: Bool, organizations?: Bool, outcome: Outcome) -> String do
+  frame("Settings", who, outcome) { settingsForm(registration?, organizations?) }
 end
 
 # The bots on the server.

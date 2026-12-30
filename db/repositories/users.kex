@@ -185,6 +185,14 @@ foul everyone -> [User] or! String do
     .all(as: User)
 end
 
+# Whether nobody has an account yet.
+foul none? -> Bool do
+  Database.select([:id]).from(DB.Schema.Users.table)
+    .first
+    .map(&.none?)
+    .or(false)
+end
+
 # Every bot's id.
 foul botIds -> [UserId] or! String do
   return Database.select([:id]).from(DB.Schema.Users.table)

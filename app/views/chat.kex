@@ -28,12 +28,13 @@ let SIGNED_OUT = Kex.embed("chat/_signed_out.html")
 let topbarPartial = Template.html(Kex.embed("chat/_topbar.html.ket"))
 
 # The live region for somebody who is in no organization yet.
-let welcome(tab: Tab, user: User, serverAdmin?: Bool) -> String do
+let welcome(tab: Tab, user: User, serverAdmin?: Bool, founder?: Bool) -> String do
   welcomePartial(
     user.shown,
     user.email,
     tab.dialogProblem,
-    topbar(user, false, serverAdmin?)
+    topbar(user, false, serverAdmin?),
+    founder?
   )
 end
 
@@ -153,6 +154,7 @@ let index(tab, user, sidebar, pane) do
     badges.join("\n"),
     sidebar.organization.name,
     sidebar.administrator,
+    sidebar.founder?,
     channelLines.join("\n"),
     ([selfLine] + groupLines + personLines).join("\n"),
     robotLines.join("\n"),
