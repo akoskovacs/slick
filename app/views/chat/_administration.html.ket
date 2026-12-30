@@ -1,11 +1,11 @@
 ---
-params: [scopes: [Door], doors: [Door], open: String, secret: String, secretFor: String, content: String]
+params: [headline: String, scopes: [Door], doors: [Door], open: String, secret: String, secretFor: String, content: String]
 ---
 <section class="pane administration">
   <header class="heading">
     <div class="heading-row">
       <div class="admin-title">
-        <h1>Administration</h1>
+        <h1><%= headline %></h1>
         <% if !scopes.empty? %>
           <nav class="admin-scopes" aria-label="What to administer">
             <% scopes.map do |door| %>
@@ -16,11 +16,13 @@ params: [scopes: [Door], doors: [Door], open: String, secret: String, secretFor:
       </div>
       <div class="views"><button type="button" class="view" data-event="administration-close" title="Back to the chat">✕</button></div>
     </div>
+    <% if !doors.empty? %>
     <nav class="admin-tabs" aria-label="Administration">
       <% doors.map do |door| %>
         <button type="button" class="view<% if door.current? %> current<% end %>" data-event="administration-open" data-section="<%= door.key %>"<% if door.current? %> aria-current="page"<% end %>><%= door.caption %></button>
       <% end %>
     </nav>
+    <% end %>
   </header>
   <div class="settings-scroll" id="section-<%= open %>">
     <div class="admin">

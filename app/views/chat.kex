@@ -165,7 +165,7 @@ let index(tab, user, sidebar, pane) do
   let administering? = tab.section != App.Live.Tab.NoSection
   let named = pane.conversation
     .map { |open| "${titled(open, user, sidebar.people)} · ${sidebar.organization.name}" }
-    .or("${administering? then "Administration · " else ""}${sidebar.organization.name}")
+    .or("${administering? then "${App.Views.Chat.Administration.headline(sidebar)} · " else ""}${sidebar.organization.name}")
   let caption = sidebar.unread.total > 0 then "(${counted(sidebar.unread.total)}) ${named}" else named
   let open = administering? then App.Views.Chat.Administration.pane(tab, me, sidebar) else App.Views.Chat.Conversation.pane(
     tab,

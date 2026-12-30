@@ -45,7 +45,7 @@ params: [failure: String, notice: String, rail: String, organization: String, ad
     </ul>
     <div class="sidebar-head">
       <h2>Bots</h2>
-      <button type="button" class="quiet" data-event="dialog-open" data-dialog="bots" title="Your bots: add one, or give one a new API token">⚙</button>
+      <button type="button" class="quiet" data-event="administration-open" data-section="bots" title="Bots: add one, or give one a new token">⚙</button>
     </div>
     <ul class="entries people"><%== robots %></ul>
   </nav>

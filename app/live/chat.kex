@@ -71,7 +71,7 @@ private do
     let roster : [UserId] = Memberships.roster(organization.id).or([]).map { |id| id.as(UserId) }
     let everyone : [User] = Users.everyone.or([])
     let serverAdmins : [UserId] = User.serverAdmins().or([])
-    let bots = botsFor(user, tab, organization)
+    let bots = botsFor(user, tab, organization, everyone.filter { |person| roster.contains?(person.id) })
     let roles : {UserId: GrantRole} = Grants.over(Grant.OrganizationResource, organization.id.as(GrantResourceId))
       .or([])
       .reduce({}) { |found, grant| grant.userId.map { |id| found.put(id, grant.role) }.or(found) }
@@ -96,13 +96,16 @@ private do
     }
   end
 
-  # The bots a tab is looking after: a person's own in their dialog, and the
-  # organization's in its administration.
-  foul botsFor(user: User, tab: Tab, organization: Organization) -> [User] do
-    return Users.botsOf(user.id).or([]) if tab.dialog == App.Live.Tab.BotsDialog
-    return Users.botsOfOrganization(organization.id).or([]) if tab.section == BotsSection
+  # The bots a tab at the bots section lists: a person's own, and for an
+  # administrator the organization's too, and those of its members in it.
+  foul botsFor(user: User, tab: Tab, organization: Organization, members: [User]) -> [User] do
+    return [] if tab.section != BotsSection
 
-    []
+    let mine = user.manageableBots(organization)
+    return mine if !user.canManage?(organization.id)
+
+    let known = mine.map(&.id)
+    mine + members.filter { |member| member.bot? && !known.contains?(member.id) }
   end
 
   # The conversation a tab shows, with what is beside it.

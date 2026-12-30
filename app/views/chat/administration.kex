@@ -8,9 +8,9 @@ using App.Live.Tab, only: [
 ]
 using App.Models.Grant, as: Grant
 using App.Models.User, only: [User]
-using App.Views.Chat.Bots, only: [robots]
+using App.Views.Chat.Bots, only: [machines, robots]
 using App.Views.Chat.Names, only: [channelName, dated]
-using App.Views.Chat.Page, only: [Account, Holding, Machine, Sidebar]
+using App.Views.Chat.Page, only: [Account, Holding, Sidebar]
 
 # One tab of the administration.
 record Door do
@@ -50,8 +50,11 @@ let colleaguePartial = Template.html(Kex.embed("_colleague.html.ket"))
 let itemsPartial = Template.html(Kex.embed("_admin_items.html.ket"))
 let botsPartial = Template.html(Kex.embed("_admin_bots.html.ket"))
 let accountsPartial = Template.html(Kex.embed("_admin_accounts.html.ket"))
-let machinesPartial = Template.html(Kex.embed("_admin_machines.html.ket"))
 let settingsPartial = Template.html(Kex.embed("_admin_settings.html.ket"))
+
+# What the page is called: somebody who administers nothing has only their
+# bots in it.
+let headline(sidebar: Sidebar) -> String = sidebar.administrator then "Administration" else "Bots"
 
 # The section a tab has open, under the tabs beside it. A server
 # administrator picks what the tabs are for first: the organization, or the
@@ -77,13 +80,12 @@ let pane(tab: Tab, me: User, sidebar: Sidebar) -> String do
   let shown = everywhere? then server else own
   # The section's own element, by its key: each starts at its top.
   let place = shown.find(&.current?).map(&.key).or("")
-  # While a dialog is open over it, a secret is the dialog's to show.
-  let secret = tab.dialog == App.Live.Tab.NoDialog then tab.secret else ""
   framePartial(
+    headline(sidebar),
     sidebar.serverAdmin? then scopes else [],
-    shown,
+    sidebar.administrator then shown else [],
     place,
-    secret,
+    tab.secret,
     tab.section == BotsSection then "The token for ${tab.secretFor}" else tab.secretFor,
     content(tab.section, tab, me, sidebar)
   )
@@ -124,11 +126,11 @@ private do
   end
 
   let content(BotsSection, tab, me, sidebar) do
-    botsPartial(sidebar.organization.name, robots(sidebar))
+    botsPartial(sidebar.organization.name, sidebar.administrator, robots(sidebar, me))
   end
 
   let content(AccountsSection, tab, me, sidebar) = accountsPartial(tab.sought, sidebar.board.accounts)
-  let content(ServerBotsSection, tab, me, sidebar) = machinesPartial(sidebar.board.machines)
+  let content(ServerBotsSection, tab, me, sidebar) = machines(sidebar.board.machines)
   let content(SettingsSection, tab, me, sidebar) do
     settingsPartial(sidebar.board.registration?, sidebar.board.organizations?)
   end
