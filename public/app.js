@@ -241,6 +241,13 @@
     },
   };
 
+  // An answer changed folds its question away again. Whether a <details> is
+  // open is the person's, so a patch would leave it open.
+  document.addEventListener("click", (click) => {
+    const option = click.target.closest && click.target.closest(".asking-form.answered .option");
+    if (option) option.closest("details").open = false;
+  });
+
   // The finder: arrows move through what was found and Enter goes there.
   // Enter pressed before the server has answered what was typed waits for
   // that answer, so it never opens something found for fewer letters.

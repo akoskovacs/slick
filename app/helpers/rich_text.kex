@@ -22,7 +22,8 @@
 #
 # A form is how a message asks something back — a bot's question, mostly.
 # One field that is a choice is shown as a button for each option, and one
-# click answers; anything more is fields and a Send button. An answer is not
+# click answers, after which it is one line for whoever answered, with the
+# buttons folded away; anything more is fields and a Send button. An answer is not
 # a message: it is kept with the message that asked (App.Models.Answer),
 # shown under the form it answers, and can only be given by using the form —
 # `answer` reads what a form sent and refuses what the form did not offer.
@@ -105,7 +106,7 @@ end
 shown : String -> String -> [Given] -> String
 let shown(body, key, given) do
   let content : [Html.Node] = blocks(body).mapIndexed do |block, index|
-    [rendered(block, key, index)] + answers(block, given.filter { |each| each.form == index })
+    questioned(block, key, index, given.filter { |each| each.form == index })
   end.reduce([]) { |all, nodes| all + nodes }
   let tree = Emoji.emojiOnly?(body) then [
     Html.div({"class": "big-emoji"}) do
@@ -210,6 +211,45 @@ private do
     !line.empty? && !marked && !item?(line) && !quoted?(line) && !field?(line)
   end
 
+  # A block with the answers it has had. A choice shown as buttons is one
+  # line once whoever is looking has answered it, and unfolds to be changed.
+  questioned : ContentBlock -> String -> Integer -> [Given] -> [Html.Node]
+  let questioned(Form([Choice(label, options)]), key, index, given) do
+    let block = Form([Choice(label, options)])
+    let own = given.find(&.mine?)
+    if let Just(answer) = own
+      if options.count <= BUTTONS
+        let others = given.reject(&.mine?)
+        return [settled(label, options, key, index, answer)] + answers(block, others)
+      end
+    end
+    [rendered(block, key, index)] + answers(block, given)
+  end
+  let questioned(block, key, index, given) = [rendered(block, key, index)] + answers(block, given)
+
+  # A choice that was answered: what, with what and by whom, over its options.
+  let settled(label: String, options: [String], key: String, index: Integer, given: Given) -> Html.Node do
+    Html.details({"class": "asking-form answered"}) do
+      Html.summary({}) do
+        Html.span({"class": "asked"}) do ...inline(label) end
+        Html.text(": ")
+        Html.strong({}) do Html.text(told([Choice(label, options)], given.answer)) end
+        Html.text(" ")
+        Html.span({"class": "by"}) do Html.text("by ${given.who}") end
+        Html.text(" ")
+        Html.span({"class": "change"}) do Html.text("Change") end
+      end
+      choices(key, index, label, options)
+    end
+  end
+
+  # The options of a choice, as a row of buttons.
+  let choices(key: String, index: Integer, label: String, options: [String]) -> Html.Node do
+    Html.div({"class": "options"}) do
+      ...(options.map { |option| offered(key, index, label, option) })
+    end
+  end
+
   # A block as markup. `key` is the message it is in and `index` which of
   # its blocks it is: what a form sends back to be answered.
   rendered : ContentBlock -> String -> Integer -> Html.Node
@@ -236,9 +276,7 @@ private do
 
     Html.div({"class": "asking-form choices"}) do
       Html.p({"class": "asked"}) do ...inline(label) end
-      Html.div({"class": "options"}) do
-        ...(options.map { |option| offered(key, index, label, option) })
-      end
+      choices(key, index, label, options)
     end
   end
   let rendered(Form(fields), key, index) = fieldsOf(fields, key, index)

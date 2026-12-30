@@ -611,6 +611,15 @@ body.chat .editor { width: min(28rem, 100%); background: var(--pane); color: var
 .body .asking-form .options { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .body .asking-form .option { font-weight: 600; }
 .body .asking-form .option:hover:not(:disabled) { border-color: var(--link); color: var(--link); }
+/* One that whoever is looking has answered: a line, unfolded to change it. */
+.body .asking-form.answered { display: block; padding: 0.3rem 0.75rem; font-size: 0.88rem; }
+.body .asking-form.answered > summary { list-style: none; cursor: pointer; color: var(--muted); }
+.body .asking-form.answered > summary::-webkit-details-marker { display: none; }
+.body .asking-form.answered > summary::before { content: "✓ "; color: var(--accent); }
+.body .asking-form.answered .asked { font-weight: 400; }
+.body .asking-form.answered summary strong { color: var(--ink); }
+.body .asking-form.answered .change { margin-left: 0.4rem; color: var(--link); }
+.body .asking-form.answered .options { margin: 0.4rem 0 0.2rem; }
 .body .asking-form .field { display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.85rem; color: var(--muted); }
 .body .asking-form .field select { font-size: 0.95rem; }
 .body .asking-form .field input {

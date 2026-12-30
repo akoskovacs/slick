@@ -115,6 +115,14 @@ describe("Slick") do
     ]
     Assert.truthy(App.Helpers.RichText.shown(form, "m2", given).contains?("<li class=\"response mine\"><strong>Ada</strong> <span>Where: here · Notes: &lt;soon&gt;</span></li>"))
     Assert.falsy(App.Helpers.RichText.shown(form, "m2", given).contains?("Bob"))
+    # A choice whoever is looking has answered is one line, over its options.
+    let mine = App.Helpers.RichText.Given { form: 0, who: "Ada", mine?: true, answer: "Deploy to: staging" }
+    let bobs = App.Helpers.RichText.Given { form: 0, who: "Bob", answer: "Deploy to: production" }
+    let settled = App.Helpers.RichText.shown("[?] Deploy to: staging | production", "m1", [mine, bobs])
+    Assert.truthy(settled.contains?("<details class=\"asking-form answered\"><summary><span class=\"asked\">Deploy to</span>: <strong>staging</strong> <span class=\"by\">by Ada</span>"))
+    Assert.truthy(settled.contains?("data-value=\"production\""))
+    Assert.truthy(settled.contains?("<li class=\"response\"><strong>Bob</strong> <span>production</span></li>"))
+    Assert.falsy(settled.contains?("<li class=\"response mine\">"))
     let voted = [App.Helpers.RichText.Given { form: 0, who: "Bob", answer: "Deploy to: staging" }]
     Assert.truthy(App.Helpers.RichText.shown("[?] Deploy to: staging | production", "m1", voted).contains?("<strong>Bob</strong> <span>staging</span>"))
 

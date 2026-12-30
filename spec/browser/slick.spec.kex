@@ -333,6 +333,27 @@ describe("Slick in a browser, messages") do
   end
 end
 
+describe("Slick in a browser, answering a question") do
+  it("folds an answered question to a line, and unfolds it to change the answer") do
+    withSlickServer(true) do |fixture|
+      Shakespeare.withPage(fixture.options) do |page|
+        signIn(page, fixture.base, "bob@example.com").try
+        openChannel(page, "questions").try
+        page.locator(".pane .composer textarea[name=body]").fill("[?] Lunch: pizza | soup").try
+        page.locator(".pane .composer button.send").click().try
+        page.locator(".pane .asking-form .option[data-value=soup]").click().try
+        Shakespeare.expect(page.locator(".pane .asking-form.answered summary strong")).toHaveText("soup")
+        Shakespeare.expect(page.locator(".pane .asking-form.answered[open]")).toHaveCount(0)
+        page.locator(".pane .asking-form.answered .change").click().try
+        page.locator(".pane .asking-form .option[data-value=pizza]").click().try
+        Shakespeare.expect(page.locator(".pane .asking-form.answered summary strong")).toHaveText("pizza")
+        Shakespeare.expect(page.locator(".pane .asking-form.answered[open]")).toHaveCount(0)
+        Ok(())
+      end
+    end
+  end
+end
+
 describe("Slick in a browser, two people at once") do
   it("delivers a message live, and chimes for the one who receives it") do
     withSlickServer(true) do |fixture|
