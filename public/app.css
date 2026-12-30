@@ -347,6 +347,8 @@ body.chat main > .failure { margin: 0; border-radius: 0; padding: 0.4rem 1rem; }
 .messages > .empty { margin: 1rem 1.25rem; }
 .message { position: relative; display: flex; gap: 0.6rem; padding: 0.35rem 1.25rem; }
 .message:hover { background: var(--hover); }
+/* What a bot is in the middle of writing. */
+.message.writing .byline .hint { margin-left: 0.35rem; font-size: 0.75rem; color: var(--muted); }
 .avatar {
   flex: 0 0 2.25rem; width: 2.25rem; height: 2.25rem; margin-top: 0.15rem; border-radius: 6px;
   display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 1.05rem;

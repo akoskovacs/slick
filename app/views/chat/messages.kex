@@ -14,6 +14,7 @@ using App.Models.Team, only: [Team]
 using App.Models.User, only: [User]
 using App.Helpers.RichText, only: [Given]
 using App.Views.Chat.Names, only: [shownAs, tallied, clocked]
+using Metro.Live.Presence, only: [Note]
 using App.Views.Chat.Files, only: [enclosed, Enclosure]
 
 # What every message of a conversation is shown with: who is looking, who
@@ -94,6 +95,25 @@ let bubblePartial = Template.html(Kex.embed("_bubble.html.ket"))
 let chipPartial = Template.html(Kex.embed("_chip.html.ket"))
 let usedPartial = Template.html(Kex.embed("_used.html.ket"))
 let attachmentPartial = Template.html(Kex.embed("_attachment.html.ket"))
+
+let writingPartial = Template.html(Kex.embed("_writing.html.ket"))
+
+# What bots are in the middle of writing, after the messages. Its forms
+# cannot be answered yet, and nobody can react to it: it is not said.
+let writings(room: Room, notes: [Note]) -> String do
+  notes
+    .map do |note|
+      let author = shownAs(room.people, note.member.as(App.Models.Ids.UserId), "Someone")
+      writingPartial(
+        author,
+        author.take(1).upperCase,
+        "${BEAM.erlang.phash2(note.member, 8)}",
+        App.Helpers.RichText.html(note.saying),
+        "${note.lapses}"
+      )
+    end
+    .join("\n")
+end
 
 # Messages, and the slash commands used among them, in the order they
 # happened. Consecutive messages of one person are one block, under one

@@ -1,6 +1,6 @@
 using App.Live.Tab, only: [Tab]
 using App.Models.User, only: [User]
-using Spec.Support, only: [World, stepped, shown, fresh, populated, meet, found]
+using Spec.Support, only: [World, said, stepped, shown, fresh, populated, meet, found]
 
 # The bots dialog. Each example starts from a world of its own
 # (Spec.Support).
@@ -259,6 +259,47 @@ describe("App.Live.Bots, what bots read") do
       let (odd, oddChanged) = stepped(world, world.ada, Tab {}, [("event", "bot-access-set"), ("access", "everything")])
       Assert.falsy(oddChanged)
       Assert.equal(odd, Tab {})
+    end
+  end
+end
+
+describe("What a bot is writing") do
+  let words = { |place: String, thread: String, text: String|
+    JSON.stringify({"kind": "writing", "organization": "acmecorp", "place": place, "thread": thread, "text": text})
+  }
+
+  it("is shown as it grows, and goes once it is said") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let Ok((bot, _)) = world.ada.buildBot("".as(App.Models.Organization.OrganizationId), "scribe")
+      stepped(world, world.ada, world.acme, [("event", "bot-add"), ("id", bot.id.as(String))])
+      let place = "channels/general"
+      Assert.truthy(App.Live.Writing.told(world.statuses, bot, words(place, "", "So *far*")))
+      Assert.truthy(shown(world, world.ada, world.acme).contains?("<div class=\"body\"><p>So <strong>far</strong></p></div>"))
+      Assert.falsy(App.Live.Writing.told(world.statuses, bot, words(place, "", "So *far*")))
+      Assert.truthy(App.Live.Writing.told(world.statuses, bot, words(place, "", "<b>on</b>")))
+      Assert.truthy(shown(world, world.ada, world.acme).contains?("<p>&lt;b&gt;on&lt;/b&gt;</p>"))
+
+      let tab = App.Live.Addresses.tabFor(bot, "/acmecorp/channels/general")
+      stepped(world, bot, tab, [("event", "message-send"), ("body", "All of it")])
+      let after = shown(world, world.ada, world.acme)
+      Assert.truthy(after.contains?("All of it"))
+      Assert.falsy(after.contains?("is writing…"))
+    end
+  end
+
+  it("is not shown where the bot may not write, nor for a thread that is not there") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let Ok((bot, _)) = world.ada.buildBot("".as(App.Models.Organization.OrganizationId), "scribe")
+      stepped(world, world.ada, world.acme, [("event", "bot-add"), ("id", bot.id.as(String))])
+      Assert.falsy(App.Live.Writing.told(world.statuses, bot, words("channels/nowhere", "", "Hello")))
+      Assert.falsy(App.Live.Writing.told(world.statuses, bot, words("channels/general", "m404", "Hello")))
+      Assert.falsy(App.Live.Writing.told(world.statuses, bot, "not JSON"))
+      let root = said(world, world.ada, "A thread")
+      Assert.truthy(App.Live.Writing.told(world.statuses, bot, words("channels/general", root, "Only in the thread")))
+      Assert.falsy(shown(world, world.ada, world.acme).contains?("Only in the thread"))
+      Assert.truthy(shown(world, world.ada, App.Live.Addresses.tabFor(world.ada, "/acmecorp/channels/general?thread=${root}")).contains?("Only in the thread"))
     end
   end
 end

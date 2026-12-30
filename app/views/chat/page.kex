@@ -120,6 +120,9 @@ record Pane do
   commands : [Command] = []
   invocations : [Invocation] = []
   doing : [Note] = []
+  # What bots are in the middle of writing here, and in the open thread.
+  writing : [Note] = []
+  replying : [Note] = []
   # Whether this person manages the conversation, and who does by name.
   manageable? : Bool = false
   managers : [UserId] = []

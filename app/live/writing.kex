@@ -1,0 +1,70 @@
+# What a bot is in the middle of writing: the text of a message before it is
+# said, shown as it grows.
+#
+# It is a note on the statuses board, under a topic of its own for each
+# conversation and thread. So it is never stored, searched or told to other
+# bots, and it goes by itself when the bot does. Saying the message takes it
+# away (App.Live.Messages).
+module App.Live.Writing
+
+using Metro.Live.Presence, only: [Presence, Note]
+using App.Live.Tab, only: [Tab]
+using App.Models.Conversation, only: [ConversationId]
+using App.Models.Message, only: [MessageId]
+using App.Models.Message, as: Message
+using App.Models.User, only: [User]
+
+# How long what is written stands without being sent again, in milliseconds.
+let STANDS = 30000
+
+# Shows what a bot has written so far, as one JSON text from its socket:
+#
+#   {"kind":"writing","organization":"acme","place":"channels/general",
+#    "thread":"","text":"So far"}
+#
+# "" takes it back. Whether anything there is to show has changed.
+foul told(board: Server<Presence>, bot: User, words: String) -> Bool do
+  let fields = JSON.parse(words).map { |value| JSON.fields(value).or({}) }.or({})
+  let named = { |name: String| fields.get(name).into { |value| value.to(String) }.or("") }
+  return false if named("kind") != "writing"
+
+  let address = "/${named("organization")}/${named("place")}"
+  let tab = App.Live.Addresses.tabFor(bot, App.Paths.threaded(address, named("thread")))
+  # No conversation would be the one everybody starts in.
+  return false if tab.conversation.empty?
+
+  match bot.visible(tab.organization, tab.conversation) do
+    None => return false
+    Just(conversation) => do
+      return false if conversation.botsForbidden? || !bot.canWrite?(conversation)
+      # Nor in a thread that is not one of this conversation's.
+      return false if !tab.thread.empty? && !App.Live.Threads.root(conversation, tab.thread).set?
+
+      let text = named("text").take(Message.LONGEST)
+      let before = standing(board, conversation.id, tab.thread)
+        .find { |note| note.member == bot.id.as(String) }
+        .map(&.saying)
+        .or("")
+      if text.trim.empty?
+        lift(board, bot, conversation.id, tab.thread)
+      else
+        board.noted(topic(conversation.id, tab.thread), bot.id.as(String), text, Metro.Clock.milliseconds() + STANDS)
+      end
+      return text != before
+    end
+  end
+end
+
+# Takes away what somebody was writing: they have said it.
+foul lift(board: Server<Presence>, user: User, conversation: ConversationId, thread: MessageId) -> Void do
+  board.lifted(topic(conversation, thread), user.id.as(String))
+  ()
+end
+
+# What is being written in a conversation, or in one of its threads.
+foul standing(board: Server<Presence>, conversation: ConversationId, thread: MessageId) -> [Note]
+  = Metro.Live.Presence.standing(board, topic(conversation, thread), Metro.Clock.milliseconds())
+
+private do
+  let topic(conversation: ConversationId, thread: MessageId) -> String = "writing ${conversation} ${thread}"
+end

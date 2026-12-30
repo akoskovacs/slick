@@ -1,0 +1,10 @@
+---
+params: [author: String, initial: String, tint: String, content: String, lapses: String]
+---
+<div class="message writing" data-live-until="<%= lapses %>">
+  <span class="avatar tint-<%= tint %>" aria-hidden="true"><%= initial %></span>
+  <div class="said">
+    <p class="byline"><strong><%= author %></strong> <span class="flag">BOT</span> <span class="hint">is writing…</span></p>
+    <div class="body"><%== content %></div>
+  </div>
+</div>

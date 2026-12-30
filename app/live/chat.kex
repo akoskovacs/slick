@@ -119,6 +119,8 @@ private do
       commands: App.Live.Commands.available(user, conversation, people),
       invocations: DB.Repositories.Invocations.inConversation(conversation.id).or([]),
       doing: doing.reject { |note| note.member == user.id },
+      writing: App.Live.Writing.standing(statuses, conversation.id, "".as(App.Models.Message.MessageId)),
+      replying: tab.thread.empty? then [] else App.Live.Writing.standing(statuses, conversation.id, tab.thread),
       manageable?: user.canAdminister?(conversation),
       managers: tab.view == App.Live.Tab.SettingsView then Conversations.managers(conversation.id).or([]) else []
     }

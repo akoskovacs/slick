@@ -53,6 +53,7 @@ foul send(events, statuses, user, tab, body) do
         Ok(_) => do
           # Whatever they were said to be doing, they have done.
           statuses.lifted(conversation.id.as(String), user.id.as(String))
+          App.Live.Writing.lift(statuses, user, conversation.id, "".as(MessageId))
           return changed(Tab { ...tab.closed, pending: [] })
         end
         Error(reason) => return failed(tab, "Not sent: ${reason}")
@@ -215,6 +216,7 @@ private do
       Ok(reply) => do
         App.Live.Events.publish(events, conversation, App.Live.Events.Message, reply.id, first.id, reply.sentAt, "".as(UserId), body)
         statuses.lifted(conversation.id.as(String), user.id.as(String))
+        App.Live.Writing.lift(statuses, user, conversation.id, first.id)
         # Who replies in a thread follows it, and has read it so far.
         Readings.markRead(user.id, Reading {
           conversationId: conversation.id,

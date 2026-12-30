@@ -244,7 +244,7 @@ curl -H "Authorization: Bearer slick_bot_…" http://127.0.0.1:4000/api/me
 | | |
 | --- | --- |
 | `GET /api/me` | the bot, and the organizations it is in |
-| `GET /api/events?after=<cursor>` | a WebSocket: what the bot may see happening — a message, a form answered, a command used — told as it happens, each with a cursor; `?token=` carries the bot's token |
+| `GET /api/events?after=<cursor>` | a WebSocket: what the bot may see happening — a message, a form answered, a command used — told as it happens, each with a cursor; `?token=` carries the bot's token. What the bot sends on it, `{"kind": "writing", "organization": "acme", "place": "channels/general", "thread": "", "text": "So far"}`, is shown as a message it is still writing, until it posts one |
 | `GET /api/:organization/channels` | the organization's channels |
 | `GET /api/:organization/channels/:name/messages` | the newest messages, oldest first; `?limit=`, `?after=<sentAt>` |
 | `GET /api/:organization/channels/:name/messages?thread=<id>` | one thread: the message and its replies |

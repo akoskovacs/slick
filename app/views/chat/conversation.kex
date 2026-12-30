@@ -15,7 +15,7 @@ using App.Views.Chat.Page, only: [Cabinet]
 using App.Views.Chat.Teams, only: [Mate, optionFor]
 using App.Views.Chat.Names, only: [shownAs, titled]
 using App.Views.Chat.Files, only: [enclosed, filed, Enclosure]
-using App.Views.Chat.Messages, only: [Room, woven]
+using App.Views.Chat.Messages, only: [Room, woven, writings]
 using App.Views.Chat.Composer, only: [mentionable, offered, picked]
 
 # What somebody is in the middle of, under the conversation.
@@ -49,6 +49,7 @@ let pane(
   cabinet: Cabinet,
   alone?: Bool,
   doing: [Note],
+  writing: [Note],
   unsent: String
 ) -> String do
   match conversation do
@@ -108,6 +109,7 @@ let pane(
           "<div class=\"messages\" id=\"messages\" data-stick=\"bottom\" data-live-hook=\"Chime\" data-room=\"${open.id}\">",
           emptied,
           bubbles.join("\n"),
+          writings(room, writing),
           "</div>",
           "<p class=\"statuses\" id=\"statuses\" aria-live=\"polite\">",
           statuses(doing, room.people),
