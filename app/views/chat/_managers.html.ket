@@ -1,0 +1,22 @@
+---
+params: [organization: String, rows: String, candidates: String]
+---
+<section class="settings managers" aria-label="Managers">
+  <div class="settings-section">
+    <h3>Managers</h3>
+    <p class="hint">They can change these settings, and choose who else does. So can the administrators of <%= organization %>.</p>
+    <% if rows.empty? %>
+      <p class="hint">Nobody else manages this channel.</p>
+    <% else %>
+      <ul class="mates"><%== rows %></ul>
+    <% end %>
+    <% if !candidates.empty? %>
+      <form class="asking add-mate" data-live="channel-appoint" data-live-quiet>
+        <select name="person" aria-label="Somebody to manage this channel">
+          <%== candidates %>
+        </select>
+        <button type="submit">Add</button>
+      </form>
+    <% end %>
+  </div>
+</section>

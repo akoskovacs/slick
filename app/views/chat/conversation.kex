@@ -12,6 +12,7 @@ using App.Models.Team, only: [Team]
 using App.Models.User, only: [User]
 using Metro.Live.Presence, only: [Note]
 using App.Views.Chat.Page, only: [Cabinet]
+using App.Views.Chat.Teams, only: [Mate, optionFor]
 using App.Views.Chat.Names, only: [shownAs, titled]
 using App.Views.Chat.Files, only: [enclosed, filed, Enclosure]
 using App.Views.Chat.Messages, only: [Room, woven]
@@ -28,6 +29,8 @@ end
 let composerPartial = Template.html(Kex.embed("_composer.html.ket"))
 let groupSettingsPartial = Template.html(Kex.embed("_group_settings.html.ket"))
 let settingsPartial = Template.html(Kex.embed("_settings.html.ket"))
+let managersPartial = Template.html(Kex.embed("_managers.html.ket"))
+let matePartial = Template.html(Kex.embed("_mate.html.ket"))
 let teamOptionPartial = Template.html(Kex.embed("_team_option.html.ket"))
 let headingPartial = Template.html(Kex.embed("_heading.html.ket"))
 let statusPartial = Template.html(Kex.embed("_status.html.ket"))
@@ -57,7 +60,7 @@ let pane(
     Just(open) => do
       let title = titled(open, room.viewer, room.people)
       let filing = tab.view == App.Live.Tab.FilesView
-      let setting = tab.view == App.Live.Tab.SettingsView && (open.channel? || open.group?) && room.administrator
+      let setting = tab.view == App.Live.Tab.SettingsView && (open.channel? || open.group?) && room.manageable?
       let heading = headingPartial(
         title,
         Emoji.shown(open.topic),
@@ -69,7 +72,7 @@ let pane(
         open.channel? && !open.public?,
         open.group?,
         Harmat.Database.spelled(open.botAccess),
-        room.administrator && (open.channel? || open.group?),
+        room.manageable? && (open.channel? || open.group?),
         setting,
         open.direct?,
         open.direct? then open.counterpart(room.viewer.id) else "".as(App.Models.Ids.UserId)
@@ -145,7 +148,26 @@ private do
     let owners = room.teams
       .filter { |team| team.includes?(room.viewer.id) || team.id == conversation.teamId }
       .map { |team| teamOptionPartial(team.id, team.handle, team.id == conversation.teamId) }
-    settingsPartial(organization.name, conversation.public?, Harmat.Database.spelled(conversation.botAccess), owners.join(""))
+    let managers = room.people.filter { |person| room.managers.contains?(person.id) }
+    let rows = managers.map do |person|
+      matePartial(Mate {
+        key: person.id.as(String),
+        caption: person.id == room.viewer.id then "${person.shown} (you)" else person.shown,
+        action: "profile-open",
+        subject: "user",
+        removal: "channel-dismiss",
+        removing: "Take ${person.shown} off the managers"
+      })
+    end
+    let candidates = room.people
+      .reject { |person| person.bot? || room.managers.contains?(person.id) }
+      .map { |person| optionFor(person) }
+    [
+      "<div class=\"settings-scroll\">",
+      settingsPartial(organization.name, conversation.public?, Harmat.Database.spelled(conversation.botAccess), owners.join("")),
+      managersPartial(organization.name, rows.join("\n"), candidates.join("")),
+      "</div>"
+    ].join("")
   end
 
   # What somebody's chat with themselves is for, at the start of it.

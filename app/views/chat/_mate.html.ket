@@ -6,8 +6,8 @@ params: [mate: Mate]
   <% if !mate.badged.empty? %>
     <span class="flag"><%= mate.badged %></span>
   <% end %>
-  <% if mate.removable? %>
-    <button type="button" class="quiet" data-event="team-remove" data-user="<%= mate.key %>"
-      title="Take <%= mate.caption %> out of the team">✕</button>
+  <% if !mate.removal.empty? %>
+    <button type="button" class="quiet" data-event="<%= mate.removal %>" data-user="<%= mate.key %>"
+      title="<%= mate.removing %>">✕</button>
   <% end %>
 </li>

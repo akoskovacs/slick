@@ -138,7 +138,7 @@ foul setAccess(user, tab, access) do
     Just(conversation) => do
       return unchanged(tab) if !conversation.channel? && !conversation.group?
       if !user.canAdminister?(conversation)
-        return failed(tab, "Only an administrator of this channel or of the organization can change what bots read here.")
+        return failed(tab, "Only a manager of this channel or an administrator of the organization can change what bots read here.")
       end
 
       match Conversations.setBotAccess(conversation.id, access) do

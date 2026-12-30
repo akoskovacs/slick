@@ -50,7 +50,8 @@ foul findChannel(organizationId: OrganizationId, title: String) -> Conversation?
 end
 
 # Creates a channel: public, or private to whoever made it — and, when a
-# team owns it, to the team's members. Fails when the organization has one
+# team owns it, to the team's members. Whoever made it manages it, but for
+# #general, which is the organization's. Fails when the organization has one
 # of that name: the unique index on `slug`, which starts with the
 # organization, decides.
 foul create(
@@ -90,9 +91,12 @@ foul create(
       .try
     let first = access == Private then [by] else []
     admit(channel.id, first).try
-    # The team that owns the channel administers it, and so do its members.
+    if title != Conversation.GENERAL
+      Grants.grant(Grant.userOnConversation(by, channel.id, Grant.Admin)).try
+    end
+    # Everyone in the team that owns the channel takes part in it.
     if teamId != ""
-        Grants.grant(Grant.teamOnConversation(teamId, channel.id, Grant.Admin)).try
+      Grants.grant(Grant.teamOnConversation(teamId, channel.id, Grant.Member)).try
     end
     Ok(Conversation { ...channel, participants: first })
   end
@@ -183,6 +187,28 @@ foul promote(id: ConversationId, title: String, access: ConversationAccess) -> C
     end
     None => return Error("there is no such group chat")
   end
+end
+
+# Who manages a channel, by id, besides its organization's administrators.
+foul managers(id: ConversationId) -> [UserId] or! String do
+  Grants.roleHolders(Grant.ConversationResource, id.as(GrantResourceId), Grant.Admin)
+end
+
+# Makes somebody a manager of a channel, and so lets them into it.
+foul appoint(channel: Conversation, userId: UserId) -> Void or! String do
+  Grants.grant(Grant.userOnConversation(userId, channel.id, Grant.Admin)).try
+  Ok(())
+end
+
+# Takes the management of a channel back. They stay in a private one.
+foul dismiss(channel: Conversation, userId: UserId) -> Void or! String do
+  let held = Grant.userOnConversation(userId, channel.id, Grant.Member)
+  if channel.public?
+    Grants.revoke(Grant.idFor(held.subjectType, held.subjectId, held.resourceType, held.resourceId)).try
+  else
+    Grants.grant(held).try
+  end
+  Ok(())
 end
 
 # Lets people into a private channel or a group chat, leaving out whoever
@@ -292,13 +318,14 @@ foul configure(id: ConversationId, access: ConversationAccess, teamId: TeamId, b
           .where(DB.Schema.Conversations.id == id)
           .run
           .try
-        # The team that owns the channel administers it, and only that team.
+        # Everyone in the team that owns the channel takes part in it, and in
+        # no other team by that.
         if conversation.teamId != teamId
           if !conversation.teamId.empty?
             Grants.revoke(Grant.idForTeamOnConversation(conversation.teamId, id)).try
           end
           if !teamId.empty?
-            Grants.grant(Grant.teamOnConversation(teamId, id, Grant.Admin)).try
+            Grants.grant(Grant.teamOnConversation(teamId, id, Grant.Member)).try
           end
         end
         Ok(true)

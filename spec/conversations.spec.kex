@@ -90,7 +90,7 @@ describe("App.Live.Conversations, channels") do
       stepped(world, world.ada, secret, [("event", "channel-add"), ("person", world.bob.id.as(String))])
       let (bobTries, changed) = stepped(world, world.bob, secret, [("event", "channel-add"), ("person", world.eve.id.as(String))])
       Assert.falsy(changed)
-      Assert.truthy(bobTries.dialogProblem.contains?("Only an administrator"))
+      Assert.truthy(bobTries.dialogProblem.contains?("Only a manager of this channel"))
       Assert.equal(world.eve.visible(secret.organization, secret.conversation), None)
     end
   end
@@ -354,6 +354,47 @@ describe("App.Live.Conversations, a channel's settings") do
     end
   end
 
+  it("is its creator's to manage, who chooses who else does") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let bob = world.bob.id.as(String)
+      let eve = world.eve.id.as(String)
+      let (made, _) = stepped(world, world.bob, Tab {}, [("event", "channel-create"), ("title", "bobs"), ("access", "private")])
+      let settings = Tab { ...made, view: App.Live.Tab.SettingsView }
+      let owners = shown(world, world.bob, settings)
+      Assert.truthy(owners.contains?("data-event=\"view-settings\""))
+      Assert.truthy(owners.contains?("Bob (you)"))
+
+      # The last manager stays, and nobody outside the organization is one.
+      let (alone, _) = stepped(world, world.bob, settings, [("event", "channel-dismiss"), ("user", bob)])
+      Assert.truthy(alone.failure.contains?("needs a manager"))
+      let (_, stranger) = stepped(world, world.bob, settings, [("event", "channel-appoint"), ("person", world.mal.id.as(String))])
+      Assert.falsy(stranger)
+
+      Assert.equal(world.eve.visible(made.organization, made.conversation), None)
+      let (after, appointed) = stepped(world, world.bob, settings, [("event", "channel-appoint"), ("person", eve)])
+      Assert.truthy(appointed)
+      Assert.equal(after.view, App.Live.Tab.SettingsView)
+      Assert.truthy(shown(world, world.eve, settings).contains?("Eve (you)"))
+
+      # Eve manages it now, and may take over; Bob stays in the channel.
+      let (_, dismissed) = stepped(world, world.eve, settings, [("event", "channel-dismiss"), ("user", bob)])
+      Assert.truthy(dismissed)
+      Assert.truthy(world.bob.visible(made.organization, made.conversation).set?)
+      Assert.falsy(shown(world, world.bob, settings).contains?("data-event=\"view-settings\""))
+      let (_, back) = stepped(world, world.bob, settings, [("event", "channel-appoint"), ("person", bob)])
+      Assert.falsy(back)
+    end
+  end
+
+  it("leaves #general to the organization's administrators") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      Assert.truthy(shown(world, world.ada, world.acme).contains?("data-event=\"view-settings\""))
+      Assert.falsy(shown(world, world.bob, world.acme).contains?("data-event=\"view-settings\""))
+    end
+  end
+
   it("gives a channel only to a team its administrator is in") do
     with Harmat.Connection = fresh() do
       let world = populated()
@@ -376,7 +417,7 @@ describe("App.Live.Conversations, a channel's settings") do
       let random = createChannel(world, "random", "public")
       let (eveTries, eveChanged) = stepped(world, world.eve, random, [("event", "channel-configure"), ("access", "private"), ("bot-access", "no_bots"), ("team", "")])
       Assert.falsy(eveChanged)
-      Assert.truthy(eveTries.failure.contains?("Only an administrator"))
+      Assert.truthy(eveTries.failure.contains?("Only a manager of this channel"))
       let (odd, oddChanged) = stepped(world, world.ada, random, [("event", "channel-configure"), ("access", "secret"), ("bot-access", "no_bots"), ("team", "")])
       Assert.falsy(oddChanged)
       Assert.truthy(odd.failure.contains?("Pick who may read it"))

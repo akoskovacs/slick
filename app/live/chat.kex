@@ -106,7 +106,9 @@ private do
       cabinet: App.Live.Files.cabinet(user, tab, conversation),
       commands: App.Live.Commands.available(user, conversation, people),
       invocations: DB.Repositories.Invocations.inConversation(conversation.id).or([]),
-      doing: doing.reject { |note| note.member == user.id }
+      doing: doing.reject { |note| note.member == user.id },
+      manageable?: user.canAdminister?(conversation),
+      managers: tab.view == App.Live.Tab.SettingsView then Conversations.managers(conversation.id).or([]) else []
     }
   end
 end

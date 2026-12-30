@@ -74,6 +74,9 @@ record Pane do
   commands : [Command] = []
   invocations : [Invocation] = []
   doing : [Note] = []
+  # Whether this person manages the conversation, and who does by name.
+  manageable? : Bool = false
+  managers : [UserId] = []
 end
 
 # The files of the conversation a tab shows: those sent into it, newest

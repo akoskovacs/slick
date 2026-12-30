@@ -73,7 +73,7 @@ let userOnTeam(userId, teamId, role) do
   }
 end
 
-# Lets a team administer a conversation.
+# Grants a team access to a conversation.
 teamOnConversation : TeamId -> ConversationId -> GrantRole -> Grant
 let teamOnConversation(teamId, conversationId, role) do
   Grant {

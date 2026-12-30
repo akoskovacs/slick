@@ -1,0 +1,47 @@
+# Who manages a channel: whoever created it, and no longer everyone in the
+# team that owns it, who take part in it instead. #general is the
+# organization's, and its administrators' to manage.
+module DB.Migrate.N0030NameChannelManagers
+
+using Harmat.Migration, as: Migration
+using Harmat.Migration, only: [execute]
+using Harmat.Sql, only: [sql]
+
+let change = Migration.define :name_channel_managers, follows: :create_settings do
+  execute(
+    sql`UPDATE grants SET role = 'member'
+        WHERE subject_type = 'team_subject' AND resource_type = 'conversation_resource' AND role = 'admin'`,
+    undo: sql`UPDATE grants SET role = 'admin'
+        WHERE subject_type = 'team_subject' AND resource_type = 'conversation_resource' AND role = 'member'`
+  )
+
+  # The creator of a private channel who is still in it has a grant already.
+  execute(
+    sql`UPDATE grants SET role = 'admin'
+        WHERE subject_type = 'user_subject' AND resource_type = 'conversation_resource' AND role = 'member'
+          AND EXISTS (SELECT 1 FROM conversations c
+                      WHERE c.id = grants.resource_id AND c.created_by = grants.subject_id
+                        AND c.kind = 'channel' AND c.title <> 'general')`,
+    undo: sql`UPDATE grants SET role = 'member'
+        WHERE subject_type = 'user_subject' AND resource_type = 'conversation_resource' AND role = 'admin'`
+  )
+
+  # The creator of a public one has none, and gets one while they may write
+  # in the organization.
+  execute(
+    sql`INSERT INTO grants (id, subject_type, subject_id, resource_type, resource_id, role, granted_at)
+        SELECT 'user_subject:' || c.created_by || ':conversation_resource:' || c.id,
+               'user_subject', c.created_by, 'conversation_resource', c.id, 'admin', c.created_at
+        FROM conversations c
+        WHERE c.kind = 'channel' AND c.access = 'public' AND c.title <> 'general'
+          AND EXISTS (SELECT 1 FROM grants o
+                      WHERE o.subject_type = 'user_subject' AND o.subject_id = c.created_by
+                        AND o.resource_type = 'organization_resource' AND o.resource_id = c.organization_id
+                        AND o.role <> 'read_only')
+          AND NOT EXISTS (SELECT 1 FROM grants g
+                          WHERE g.id = 'user_subject:' || c.created_by || ':conversation_resource:' || c.id)`,
+    undo: sql`DELETE FROM grants
+        WHERE subject_type = 'user_subject' AND resource_type = 'conversation_resource'
+          AND EXISTS (SELECT 1 FROM conversations c WHERE c.id = grants.resource_id AND c.kind = 'channel' AND c.access = 'public')`
+  )
+end
