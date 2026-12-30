@@ -15,6 +15,22 @@ module Config.Database
 
 let SQLITE_DRIVER = "/opt/homebrew/lib/libsqlite3odbc.dylib"
 
+# Opens this environment's database, or says why it cannot. Its migrations
+# are not run yet.
+foul open -> Harmat.Store.Store or! String do
+  # A METRO_ENV that names no environment is refused, DATABASE_DSN or not.
+  Metro.Environment.current.try
+  openAt(dsn.try)
+end
+
+# Opens the database a request string names, as a spec does with its own.
+foul openAt(address: String) -> Harmat.Store.Store or! String
+  = Harmat.Store.open(
+    address,
+    tables: DB.Schema.tables,
+    migrations: DB.Migrations.all
+  )
+
 # The request string, or why there is none.
 dsn : String or! String
 foul dsn do

@@ -34,10 +34,10 @@ end
 # opens it itself, `with Harmat.Connection = fresh() do … end` — a block
 # keeps the connection of where it is written, so a helper handed the
 # example as a block would run it against another database.
-foul fresh() -> DB.Store.StoreConnection do
-  let Ok(store) = DB.Store.started(Config.Database.sqlite(":memory:"))
-  let Ok(_) = DB.Store.migrate(store)
-  DB.Store.StoreConnection { store: store }
+foul fresh() -> Harmat.Store.Store do
+  let Ok(store) = Config.Database.openAt(Config.Database.sqlite(":memory:"))
+  let Ok(_) = store.migrate
+  store
 end
 
 # The people and organizations of `World`, made the way people make them.

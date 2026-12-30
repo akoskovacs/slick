@@ -16,10 +16,10 @@ foul withSlickServer(people?: Bool, work: BrowserFixture -> Any) -> Void do
   let scratch = FS.Directory.createTemporary("slick-browser").or("")
   assert(!scratch.empty?, "test database directory should be created")
   let database = FS.Path.join(scratch, "slick.sqlite3")
-  let Ok(store) = DB.Store.started(Config.Database.sqlite(database))
-  let Ok(_) = DB.Store.migrate(store)
+  let Ok(store) = Config.Database.openAt(Config.Database.sqlite(database))
+  let Ok(_) = store.migrate
 
-  with Harmat.Connection = DB.Store.StoreConnection { store: store } do
+  with Harmat.Connection = store do
     if people?
       populated()
     end

@@ -9,26 +9,26 @@ using App.Models.Organization, only: [OrganizationId]
 # (Spec.Support).
 
 record FailingDirectory do
-  store : Server<DB.Store.StoreState>
+  store : Harmat.Store.Store
 end
 
 # The store's own connection, except that looking people up fails.
 make FailingDirectory, implement: Harmat.Connection do
-  foul ask(statement: Harmat.Odbc.Statement) -> [[String]] or! String do
+  foul query(statement: Harmat.Odbc.Statement) -> [[String]] or! String do
     return Error("directory unavailable") if statement.statement.contains?("password_hash")
-    DB.Store.StoreConnection { store: @store }.ask(statement)
+    @store.query(statement)
   end
 
   foul run(statement: Harmat.Odbc.Statement) -> Integer or! String do
-    DB.Store.StoreConnection { store: @store }.run(statement)
+    @store.run(statement)
   end
 
   foul runMany(statement: Harmat.Odbc.Statement) -> Integer or! String do
-    DB.Store.StoreConnection { store: @store }.runMany(statement)
+    @store.runMany(statement)
   end
 
   foul transaction(work: Block<Any or! String>) -> Any or! String do
-    DB.Store.StoreConnection { store: @store }.transaction(work)
+    @store.transaction(work)
   end
 end
 
@@ -102,7 +102,7 @@ describe("App.Live.Organizations, adding people") do
     let connection = fresh()
     with Harmat.Connection = connection do
       let world = populated()
-      with Harmat.Connection = FailingDirectory { store: connection.store } do
+      with Harmat.Connection = FailingDirectory { store: connection } do
         let (failed, changed) = App.Live.Organizations.invite(world.ada, world.acme, "zed@example.com")
         Assert.falsy(changed)
         Assert.equal(failed.dialogProblem, "directory unavailable")

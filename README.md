@@ -74,9 +74,9 @@ Docker below.
 
 ## Develop it
 
-With its sources, either Docker or a Kex 0.4.0 toolchain or newer
-(the migration uses fixes first released there; see
-[the compatibility check](docs/kex-findings.md)). Harmat and Metro are
+With its sources, either Docker or a Kex 0.4.1 toolchain or newer
+(Metro 0.3 needs it; what Slick met in Kex is in
+[docs/kex-findings.md](docs/kex-findings.md)). Harmat and Metro are
 pinned by release tag in `package.kex`, to their commits in `tey.lock`:
 
 ```sh
@@ -328,7 +328,7 @@ image, with the ODBC drivers it reaches a database through.
 | Variable | |
 | --- | --- |
 | `POSTGRES_PASSWORD` | the database's password; set it anywhere but your own machine |
-| `KEX_IMAGE` | the Kex toolchain image to build on; `ghcr.io/kexhq/kex:0.4.0` unless set |
+| `KEX_IMAGE` | the Kex toolchain image to build on; `ghcr.io/kexhq/kex:0.4.1` unless set |
 | `GITHUB_TOKEN` | fetches dependencies kept in private repositories, at build time only |
 
 ## CI
@@ -369,7 +369,6 @@ db/
   migrate/          one numbered migration per file
   migrations.kex    the list of them, in order
   repositories/     the only code that knows rows
-  store.kex         the process that owns the connection
   seeds.kex         what a new database starts with, per environment
 public/             app.css
 script/             setup, and smoke.sh: a running Slick checked from outside
