@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "workspace": {"members": {"slick": "."}, "manifest_fingerprint": "001694bdb07a61d01dddfd4d241ae7b62dfa7fe4d162e653ceb517c6edcd705a"},
+  "workspace": {"members": {"slick": "."}, "manifest_fingerprint": "7d8c7f3d07a5455340231cb0136cb66170fbf07f99e4e341722234942fcd0bb6"},
   "toolchain": {"kex": "0.4.1", "kex_requirement": ">= 0.4.0", "otp": 29, "otp_requirement": ""},
   "packages": {
     "harmat": {"version": "0.4.0", "source": "git", "git": "https://github.com/kexhq/harmat", "resolved": "v0.4.0", "commit": "5f8542361bb3b31847ad8d5d55bb0801ca7f703a", "subdir": ".", "path": "", "sha256": "14dca071cfe14e430c21ae4c333dc399a29a255c1e59407f92cdf89e7e065991", "groups": [], "dependencies": [], "plugins": {"harmat": "e814519349d9bc6158e6dea50d58aa87d068450254e48daca770411ef2de9949"}, "workspace": false},
-    "metro": {"version": "0.2.0", "source": "git", "git": "https://github.com/kexhq/metro", "resolved": "v0.2.0", "commit": "fbd97e1ee46f19bfb7098ba3cdf08cd1a8827b5d", "subdir": ".", "path": "", "sha256": "4903f3648986b8f72e599e2e47489cdd59673a38a3d9798385b925f943edb42e", "groups": [], "dependencies": ["harmat"], "plugins": {"metro": "24dec164236925c6876de7909ea1933fcb7f57a699e725b6eb894bbfe90c51b8"}, "workspace": false},
+    "metro": {"version": "0.2.1", "source": "git", "git": "https://github.com/kexhq/metro", "resolved": "v0.2.1", "commit": "ee8dabaa9561f9f7ab227e251fc0739e7df6ea93", "subdir": ".", "path": "", "sha256": "7a5cb8164470c0de7fa0e232387c04944d8068bed9534c8cacfb1cdc5926c6ae", "groups": [], "dependencies": ["harmat"], "plugins": {"metro": "24dec164236925c6876de7909ea1933fcb7f57a699e725b6eb894bbfe90c51b8"}, "workspace": false},
     "shakespeare": {"version": "0.1.1", "source": "git", "git": "https://github.com/kexhq/shakespeare", "resolved": "f423113dfcc98b2372137a382657f750e006348e", "commit": "f423113dfcc98b2372137a382657f750e006348e", "subdir": ".", "path": "", "sha256": "2a629ad0b182afd69087cd8de45d12ed8dc3eab55c0cc8c578f68174e43c1dc7", "groups": ["browser"], "dependencies": [], "plugins": {}, "workspace": false},
     "slick": {"version": "0.2.1", "source": "workspace", "git": "", "resolved": "", "commit": "", "subdir": "", "path": ".", "sha256": "", "groups": [], "dependencies": ["harmat", "metro", "shakespeare"], "plugins": {}, "workspace": true}
   },
