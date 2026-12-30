@@ -153,7 +153,7 @@ let index(tab, user, sidebar, pane) do
       .or("")
   end
   let beside = if !pane.thread.empty?
-    App.Views.Chat.Threads.pane(room, pane.thread, unsent(opened(pane.thread)))
+    App.Views.Chat.Threads.pane(room, pane.thread, pane.replying, unsent(opened(pane.thread)))
   elif !tab.team.empty?
     App.Views.Chat.Teams.pane(tab, user, sidebar)
   else
@@ -176,6 +176,7 @@ let index(tab, user, sidebar, pane) do
     pane.cabinet,
     pane.thread.empty? && tab.dialog == App.Live.Tab.NoDialog,
     pane.doing,
+    pane.writing,
     unsent("")
   )
   frame(

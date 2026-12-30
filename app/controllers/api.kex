@@ -351,8 +351,12 @@ end
 #   {"kind":"ready","cursor":44}                          the catch-up ends
 #
 # A message, a form answered or a command used is fetched through the API as
-# ever (`history`, `answers`, `invocations`), each telling only where. The
-# token is the bot's own — in the Authorization header, or `?token=` for a
+# ever (`history`, `answers`, `invocations`), each telling only where.
+#
+# What the bot sends is what it is in the middle of writing, whole each time
+# (App.Live.Writing): shown as it grows, until the message itself is posted.
+#
+# The token is the bot's own — in the Authorization header, or `?token=` for a
 # client that cannot send one (the `botsocket` pipeline).
 evented : WebRequest -> Net.HTTP.WebSocket.Connection -> Void
 foul evented(request, socket) do
@@ -365,7 +369,11 @@ foul evented(request, socket) do
   loop do
     match socket.receiveMessage do
       Ok(CloseMessage(_, _)) => break
-      Ok(TextMessage(_)) => Void
+      Ok(TextMessage(words)) => do
+        if App.Live.Writing.told(statusesFor(request), bot, words)
+          hubFor(request).changed("api", "everyone")
+        end
+      end
       Ok(_) => Void
       Error(_) => break
     end
