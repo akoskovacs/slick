@@ -123,7 +123,7 @@ foul handled(routes, bus, statuses, user, tab, entries) do
     tab: tab,
     entries: entries
   }
-  return Metro.Live.Router.answering(routes.handlers, name)
+  return Metro.Live.Router.handlerFor(routes.handlers, name)
     .map { |answer| answer(name, event) }
     .or((tab, false))
 end

@@ -74,9 +74,9 @@ Docker below.
 
 ## Develop it
 
-With its sources, either Docker or a Kex 0.4.0 toolchain or newer
-(the migration uses fixes first released there; see
-[the compatibility check](docs/kex-findings.md)). Harmat and Metro are
+With its sources, either Docker or a Kex 0.4.1 toolchain or newer
+(Metro 0.3 needs it; what Slick met in Kex is in
+[docs/kex-findings.md](docs/kex-findings.md)). Harmat and Metro are
 pinned by release tag in `package.kex`, to their commits in `tey.lock`:
 
 ```sh
@@ -328,7 +328,7 @@ image, with the ODBC drivers it reaches a database through.
 | Variable | |
 | --- | --- |
 | `POSTGRES_PASSWORD` | the database's password; set it anywhere but your own machine |
-| `KEX_IMAGE` | the Kex toolchain image to build on; `ghcr.io/kexhq/kex:0.4.0` unless set |
+| `KEX_IMAGE` | the Kex toolchain image to build on; `ghcr.io/kexhq/kex:0.4.1` unless set |
 | `GITHUB_TOKEN` | fetches dependencies kept in private repositories, at build time only |
 
 ## CI
@@ -341,15 +341,30 @@ on main, or on a tag like `v1.2.3`, it publishes the image.
 
 A tag also makes a GitHub release: its notes name the published image
 tags, the Kex toolchain, and the Harmat and Metro releases the build
-resolved. To cut one:
-
-```sh
-git tag -a v0.1.0 -m "Slick 0.1.0" && git push origin v0.1.0
-```
+resolved.
 
 ```sh
 script/smoke.sh http://localhost:4000   # against any running Slick
 ```
+
+## Releasing
+
+[Changesets](https://github.com/kexhq/changesets) keeps the version, the
+changelog and the releases. Describe a change that matters to whoever runs
+Slick, and commit the file this writes with it:
+
+```sh
+tey change --bump patch --message "What changed"     # or minor, or major
+```
+
+Once that is on main and CI has passed, a release pull request opens. It
+raises the version and writes `CHANGELOG.md`; merging it makes the tag and the
+GitHub release, and CI then publishes that version's image.
+`tey release --preview true` shows what the next release would be. On Linux,
+add `--unconfined` to these commands.
+
+It needs **Allow GitHub Actions to create and approve pull requests**, in the
+repository's settings under Actions, General.
 
 ## Layout
 
@@ -369,7 +384,6 @@ db/
   migrate/          one numbered migration per file
   migrations.kex    the list of them, in order
   repositories/     the only code that knows rows
-  store.kex         the process that owns the connection
   seeds.kex         what a new database starts with, per environment
 public/             app.css
 script/             setup, and smoke.sh: a running Slick checked from outside

@@ -9,9 +9,9 @@ foul entered(lines: [String]) -> String do
   let scratch = FS.Directory.createTemporary("slick-console").or("")
   assert(scratch != "", "test database directory should be created")
   let dsn = Config.Database.sqlite(FS.Path.join(scratch, "slick.sqlite3"))
-  let Ok(store) = DB.Store.started(dsn)
-  let Ok(_) = DB.Store.migrate(store)
-  with Harmat.Connection = DB.Store.StoreConnection { store: store } do
+  let Ok(store) = Config.Database.openAt(dsn)
+  let Ok(_) = store.migrate
+  with Harmat.Connection = store do
     populated()
   end
 
