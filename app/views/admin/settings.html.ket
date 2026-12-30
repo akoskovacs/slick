@@ -1,0 +1,11 @@
+---
+params: [open?: Bool]
+---
+<form class="admin-settings" method="post" action="/admin/settings">
+  <fieldset>
+    <legend>Who can make an account</legend>
+    <label><input type="radio" name="registration" value="open" <% if open? %>checked<% end %>> Anyone who can reach this server</label>
+    <label><input type="radio" name="registration" value="invited" <% if !open? %>checked<% end %>> Only people with an invitation link</label>
+  </fieldset>
+  <button type="submit" class="primary">Save</button>
+</form>

@@ -1,17 +1,18 @@
-# Signing in, signing out and registering.
+# Signing in, signing out, registering, and changing one's password.
 module App.Controllers.Accounts
 
 using Metro.WebRequest, only: [WebRequest]
-using App.Controllers.Application, only: [page, COOKIE]
+using App.Controllers.Application, only: [COOKIE, hubFor, page, userFor]
+using App.Services.Settings, as: Settings
 
-foul signInPage(request: WebRequest) -> WebRequest = page(request, 200, App.Views.Auth.signin("", []))
+foul signInPage(request: WebRequest) -> WebRequest = showSignIn(request, 200, "", [])
 
 signIn : WebRequest -> WebRequest
 foul signIn(request) do
   let email = request.param("email").or("")
   match App.Services.Authentication.signIn(email, request.param("password").or("")) do
     Ok(token) => return entered(request, token)
-    Error(problems) => return page(request, 422, App.Views.Auth.signin(email, problems))
+    Error(problems) => return showSignIn(request, 422, email, problems)
   end
 end
 
@@ -21,11 +22,16 @@ foul signOut(request) do
   return request.withCookie(Metro.Cookies.cleared(COOKIE)).redirect("/signin")
 end
 
-registrationPage : WebRequest -> WebRequest
-foul registrationPage(request) = page(request, 200, App.Views.Auth.register("", "", []))
+foul registrationPage(request: WebRequest) -> WebRequest do
+  return refuseRegistration(request) if !Settings.registrationOpen?
+
+  page(request, 200, App.Views.Auth.register("", "", []))
+end
 
 register : WebRequest -> WebRequest
 foul register(request) do
+  return refuseRegistration(request) if !Settings.registrationOpen?
+
   let name = request.param("name").or("")
   let email = request.param("email").or("")
   let password = request.param("password").or("")
@@ -33,6 +39,28 @@ foul register(request) do
   match App.Services.Authentication.signedUp(name, email, password, confirmation) do
     Ok(token) => return entered(request, token)
     Error(problems) => return page(request, 422, App.Views.Auth.register(name, email, problems))
+  end
+end
+
+foul passwordPage(request: WebRequest) -> WebRequest do
+  page(request, 200, App.Views.Auth.password(userFor(request).email, []))
+end
+
+foul changePassword(request: WebRequest) -> WebRequest do
+  let user = userFor(request)
+  let changed = App.Services.Authentication.changePassword(
+    user,
+    request.field("current").or(""),
+    request.field("password").or(""),
+    request.field("password_confirmation").or(""),
+    request.cookie(COOKIE).or("")
+  )
+  match changed do
+    Ok(_)           => do
+      hubFor(request).changed("${Metro.Id.serial}", "everyone")
+      request.redirect("/")
+    end
+    Error(problems) => page(request, 422, App.Views.Auth.password(user.email, problems))
   end
 end
 
@@ -49,6 +77,12 @@ let startSession(request: WebRequest, token: String) -> WebRequest do
 end
 
 private do
+  foul showSignIn(request: WebRequest, status: Integer, email: String, problems: [String]) -> WebRequest do
+    page(request, status, App.Views.Auth.signin(email, problems, Settings.registrationOpen?))
+  end
+
+  foul refuseRegistration(request: WebRequest) -> WebRequest = page(request, 403, App.Views.Auth.closed)
+
   # Signed in: sent home with a session.
   let entered(request: WebRequest, token: String) -> WebRequest = startSession(request, token).redirect("/")
 end

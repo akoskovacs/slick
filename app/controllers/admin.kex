@@ -10,6 +10,7 @@ using App.Models.Organization, only: [Organization]
 using App.Models.User, as: User
 using App.Models.User, only: [User]
 using App.Services.Administration, as: Administration
+using App.Services.Settings, as: Settings
 using App.Views.Admin, as: Admin
 using DB.Repositories.Grants, as: Grants
 using DB.Repositories.Organizations, as: Organizations
@@ -70,7 +71,26 @@ foul removeBot(request: WebRequest) -> WebRequest do
   end
 end
 
+foul settingsPage(request: WebRequest) -> WebRequest = showSettings(request, 200, Admin.Outcome {})
+
+# Saves who can make an account; an answer that is neither changes nothing.
+foul saveSettings(request: WebRequest) -> WebRequest do
+  let saved = match request.field("registration").or("") do
+    "open"    => Settings.setRegistration(true)
+    "invited" => Settings.setRegistration(false)
+    _         => Error("Choose who can make an account.")
+  end
+  match saved do
+    Ok(_)         => showSettings(request, 200, Admin.Outcome { notice: "Saved." })
+    Error(reason) => showSettings(request, 422, Admin.Outcome { problem: reason })
+  end
+end
+
 private do
+  foul showSettings(request: WebRequest, status: Integer, outcome: Admin.Outcome) -> WebRequest do
+    page(request, status, Admin.settings(userFor(request).shown, Settings.registrationOpen?, outcome))
+  end
+
   let PEOPLE = "/admin"
   let BOTS   = "/admin/bots"
 

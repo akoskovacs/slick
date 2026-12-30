@@ -18,9 +18,13 @@ params: [heading: String, who: String, outcome: Outcome, content: Block<String>]
       <nav class="admin-tabs" aria-label="Administration">
         <a href="/admin" <% if heading == "People" %>aria-current="page"<% end %>>People</a>
         <a href="/admin/bots" <% if heading == "Bots" %>aria-current="page"<% end %>>Bots</a>
+        <a href="/admin/settings" <% if heading == "Settings" %>aria-current="page"<% end %>>Settings</a>
       </nav>
       <% if !outcome.problem.empty? %>
         <p class="failure" role="alert"><%= outcome.problem %></p>
+      <% end %>
+      <% if !outcome.notice.empty? %>
+        <p class="notice" role="status"><%= outcome.notice %></p>
       <% end %>
       <% if !outcome.secret.empty? %>
         <div class="secret" role="status">

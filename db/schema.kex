@@ -24,6 +24,7 @@ let Invocations = DB.Schema.Invocations.table
 let Teams = DB.Schema.Teams.table
 let Grants = DB.Schema.Grants.table
 let Invitations = DB.Schema.Invitations.table
+let Settings = DB.Schema.Settings.table
 
 let tables -> [Definition] = [
   DB.Schema.BotOperators,
@@ -41,5 +42,6 @@ let tables -> [Definition] = [
   DB.Schema.Invocations,
   DB.Schema.Teams,
   DB.Schema.Grants,
-  DB.Schema.Invitations
+  DB.Schema.Invitations,
+  DB.Schema.Settings
 ]

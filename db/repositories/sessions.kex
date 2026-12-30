@@ -40,6 +40,14 @@ foul revokeAll(userId: UserId) -> Integer or! String do
     .run
 end
 
+# Signs somebody out everywhere but in one session.
+foul revokeOthers(userId: UserId, tokenDigest: String) -> Integer or! String do
+  return Database.delete(DB.Schema.Sessions.table)
+    .where(DB.Schema.Sessions.userId == userId)
+    .where(DB.Schema.Sessions.tokenDigest != tokenDigest)
+    .run
+end
+
 private do
   # Only the fields authentication needs; token digests stay in the query.
   record Session do

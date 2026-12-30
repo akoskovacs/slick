@@ -17,4 +17,6 @@ params: [address: String, other: String, email: String, problems: [String]]
   </label>
   <button type="submit" class="primary">Sign in</button>
 </form>
+<% if !other.empty? %>
 <p class="switch">No account yet? <a href="<%= other %>">Register</a></p>
+<% end %>

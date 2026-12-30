@@ -1,0 +1,27 @@
+# The settings of the server, which its administrators change at
+# /admin/settings. Each is read when it is needed: a change holds at once.
+module App.Services.Settings
+
+using DB.Repositories.Settings, as: Settings
+
+# Whether anyone may make an account, as they may until it is changed. When
+# not, an invitation's link is the way in. A setting that cannot be read
+# lets nobody in.
+foul registrationOpen? -> Bool do
+  match Settings.find(REGISTRATION) do
+    Ok(None)        => true
+    Ok(Just(value)) => value == OPEN
+    Error(_)        => false
+  end
+end
+
+# Opens registration to anyone, or leaves it to invitations.
+foul setRegistration(open?: Bool) -> Integer or! String do
+  Settings.set(REGISTRATION, open? then OPEN else INVITED)
+end
+
+private do
+  let REGISTRATION = "registration"
+  let OPEN         = "open"
+  let INVITED      = "invited"
+end

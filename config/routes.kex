@@ -22,8 +22,8 @@ using Metro.Plugs, only: [providing]
 using Metro.Router, only: [define, get, live, pipeline, post, put, scope, static]
 # Actions are named bare, and so imported by name: a reference through the
 # module (`~App.Controllers.Chat.show`) does not resolve when it is called.
-using App.Controllers.Accounts, only: [signInPage, signIn, signOut, registrationPage, register]
-using App.Controllers.Admin, only: [botsPage, demotePerson, peoplePage, promotePerson, removeBot, renewToken, resetPassword, restoreAccount, suspendAccount]
+using App.Controllers.Accounts, only: [signInPage, signIn, signOut, registrationPage, register, passwordPage, changePassword]
+using App.Controllers.Admin, only: [botsPage, demotePerson, peoplePage, promotePerson, removeBot, renewToken, resetPassword, restoreAccount, saveSettings, settingsPage, suspendAccount]
 using App.Controllers.Api, only: [whoami, commandsDeclared, evented, channelList, chatList, groupList, answerList, invocationList, history, posted, reacting, statusSet]
 using App.Controllers.Chat, only: [show]
 using App.Controllers.Invitations, only: [invitationPage, joinByInvitation, invitationSignInPage, signInByInvitation]
@@ -94,6 +94,8 @@ foul connect(hub: Server<Hub>, events: Server<Bus>, statuses: Server<Presence>, 
     scope "/admin", via: [:application, :browser, :administrators] do
       get("/", ~peoplePage)
       get("/bots", ~botsPage)
+      get("/settings", ~settingsPage)
+      post("/settings", ~saveSettings)
       post("/accounts/:id/suspend", ~suspendAccount)
       post("/accounts/:id/restore", ~restoreAccount)
       post("/accounts/:id/promote", ~promotePerson)
@@ -119,6 +121,8 @@ foul connect(hub: Server<Hub>, events: Server<Bus>, statuses: Server<Presence>, 
       get(direct.template, ~show)
       get(group.template, ~show)
       post("/signout", ~signOut)
+      get("/password", ~passwordPage)
+      post("/password", ~changePassword)
       # Files: dropped into a conversation, then fetched by whoever may read
       # it there (App.Controllers.Files).
       post("/uploads", ~uploaded)

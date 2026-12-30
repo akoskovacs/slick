@@ -61,6 +61,25 @@ foul signIn(email, password) do
   end
 end
 
+# Changes somebody's own password, once they have given the one they have,
+# and signs them out everywhere but in the session of `token`.
+foul changePassword(user: User, given: String, password: String, confirmation: String, token: String) -> Void or! [String] do
+  let problems = App.Forms.Credentials.passwordProblems(password, confirmation)
+  return Error(problems) if !problems.empty?
+
+  match Users.credentials(user.email) do
+    Ok(Just((_, stored))) => do
+      return Error(["That is not your current password."]) if !Metro.Auth.Password.matches?(given, stored)
+      match replacePassword(user.id, password, token) do
+        Ok(_)         => Ok(())
+        Error(reason) => Error([reason])
+      end
+    end
+    Ok(None)              => Error([REFUSED])
+    Error(reason)         => Error([reason])
+  end
+end
+
 # Who a session token belongs to, if it is a live session. An expired one is
 # deleted on sight.
 current : String? -> User?
@@ -93,6 +112,11 @@ end
 private do
   foul now() -> Integer do
     return Metro.Clock.seconds()
+  end
+
+  foul replacePassword(id: UserId, password: String, token: String) -> Integer or! String do
+    Users.setPassword(id, Metro.Auth.Password.hashed(password)).try
+    Sessions.revokeOthers(id, Metro.Auth.Token.digest(token))
   end
 
   foul admitted(userId: UserId) -> String or! [String] do

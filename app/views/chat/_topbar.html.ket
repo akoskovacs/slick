@@ -20,6 +20,7 @@ params: [who: String, emblem: String, saying: String, set?: Bool, mine: String, 
         <% if administrator? %>
           <a href="/admin">Administration</a>
         <% end %>
+        <a href="/password">Change password</a>
         <form method="post" action="/signout"><button type="submit">Sign out</button></form>
       </div>
     </details>

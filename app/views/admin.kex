@@ -5,6 +5,7 @@ module App.Views.Admin
 # that is shown this once, and whose it is.
 record Outcome do
   problem   : String = ""
+  notice    : String = ""
   secret    : String = ""
   secretFor : String = ""
 end
@@ -33,11 +34,17 @@ end
 
 let frame       = Template.html(Kex.embed("layouts/admin.html.ket"))
 let peopleTable = Template.html(Kex.embed("admin/people.html.ket"))
+let settingsForm = Template.html(Kex.embed("admin/settings.html.ket"))
 let botsTable   = Template.html(Kex.embed("admin/bots.html.ket"))
 
 # The people on the server; `sought` is what the list was searched for.
 let people(who: String, sought: String, people: [Person], outcome: Outcome) -> String do
   frame("People", who, outcome) { peopleTable(sought, people) }
+end
+
+# The settings of the server; `open?` is whether anyone may register.
+let settings(who: String, open?: Bool, outcome: Outcome) -> String do
+  frame("Settings", who, outcome) { settingsForm(open?) }
 end
 
 # The bots on the server.

@@ -21,8 +21,10 @@ foul visit(session: String, address: String) -> WebRequest do
   site.call(build("GET", address, [("Cookie", "slick_session=${session}")]))
 end
 
-foul act(session: String, address: String) -> WebRequest do
-  site.call(build("POST", address, HERE + [("Cookie", "slick_session=${session}")], ""))
+foul act(session: String, address: String) -> WebRequest = submit(session, address, "")
+
+foul submit(session: String, address: String, form: String) -> WebRequest do
+  site.call(build("POST", address, HERE + [("Cookie", "slick_session=${session}")], form))
 end
 
 foul administered -> World do
@@ -104,6 +106,33 @@ describe("The administration") do
     end
   end
 
+  it("leaves registration open to anyone, or to invitations only") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let ada = sessionOf("ada@example.com")
+      let form = "name=Zed&email=zed%40example.com&password=correct+horse&password_confirmation=correct+horse"
+      Assert.equal(visit("", "/register").code, 200)
+      Assert.truthy(text(visit("", "/signin")).contains?("/register"))
+      Assert.equal(submit(sessionOf("bob@example.com"), "/admin/settings", "registration=invited").code, 404)
+
+      Assert.equal(submit(ada, "/admin/settings", "registration=invited").code, 200)
+      Assert.equal(visit("", "/register").code, 403)
+      Assert.equal(submit("", "/register", form).code, 403)
+      Assert.falsy(text(visit("", "/signin")).contains?("/register"))
+      Assert.equal(DB.Repositories.Users.credentials("zed@example.com"), Ok(None))
+
+      # A link still lets its holder in.
+      let Ok(_) = DB.Repositories.Invitations.create(world.acme.organization, world.ada.id)
+      let Just(invitation) = App.Services.Invitations.currentFor(world.acme.organization)
+      Assert.equal(submit("", "/join/${invitation.token}", form).code, 303)
+
+      Assert.equal(submit(ada, "/admin/settings", "registration=perhaps").code, 422)
+      Assert.equal(visit("", "/register").code, 403)
+      submit(ada, "/admin/settings", "registration=open")
+      Assert.equal(visit("", "/register").code, 200)
+    end
+  end
+
   it("suspends a bot, renews its token and deletes it") do
     with Harmat.Connection = fresh() do
       let world = administered
@@ -126,6 +155,28 @@ describe("The administration") do
       act(ada, "/admin/bots/${bot.id}/remove")
       Assert.falsy(known?(renewed))
       Assert.falsy(text(visit(ada, "/admin/bots")).contains?("helper"))
+    end
+  end
+end
+
+describe("Changing one's own password") do
+  it("asks for the one before, and signs out everywhere else") do
+    with Harmat.Connection = fresh() do
+      populated()
+      let here = sessionOf("bob@example.com")
+      let elsewhere = sessionOf("bob@example.com")
+      let form = { |current: String, again: String| "current=${current}&password=another+long+one&password_confirmation=${again}" }
+      Assert.equal(visit("", "/password").outgoing.get("Location"), Just("/signin"))
+      Assert.equal(visit(here, "/password").code, 200)
+      Assert.equal(submit(here, "/password", form("not+this", "another+long+one")).code, 422)
+      Assert.equal(submit(here, "/password", form("a+long+enough+phrase", "a+different+one")).code, 422)
+      Assert.truthy(Authentication.signIn("bob@example.com", PHRASE).ok?)
+
+      Assert.equal(submit(here, "/password", form("a+long+enough+phrase", "another+long+one")).code, 303)
+      Assert.equal(visit(here, "/").code, 200)
+      Assert.equal(visit(elsewhere, "/").outgoing.get("Location"), Just("/signin"))
+      Assert.truthy(Authentication.signIn("bob@example.com", PHRASE).error?)
+      Assert.truthy(Authentication.signIn("bob@example.com", "another long one").ok?)
     end
   end
 end
