@@ -28,17 +28,17 @@ params: [failure: String, notice: String, rail: String, organization: String, ad
     </div>
     <ul class="entries"><%== channels %></ul>
     <div class="sidebar-head">
-      <h2>Direct messages</h2>
-      <button type="button" class="quiet" data-event="dialog-open" data-dialog="group" title="New group chat">+</button>
-    </div>
-    <ul class="entries people"><%== people %></ul>
-    <div class="sidebar-head">
       <h2>Teams</h2>
       <% if administrator? %>
         <button type="button" class="quiet" data-event="dialog-open" data-dialog="team" title="New team">+</button>
       <% end %>
     </div>
     <ul class="entries"><%== teams %></ul>
+    <div class="sidebar-head">
+      <h2>Direct messages</h2>
+      <button type="button" class="quiet" data-event="dialog-open" data-dialog="group" title="New group chat">+</button>
+    </div>
+    <ul class="entries people"><%== people %></ul>
     <div class="sidebar-head">
       <h2>Bots</h2>
       <button type="button" class="quiet" data-event="dialog-open" data-dialog="bots" title="Your bots: add one, or give one a new API token">⚙</button>

@@ -1,30 +1,28 @@
 ---
-params: [organization: String, own: [Door], server: [Door], secret: String, secretFor: String, content: String]
+params: [scopes: [Door], doors: [Door], open: String, secret: String, secretFor: String, content: String]
 ---
 <section class="pane administration">
   <header class="heading">
     <div class="heading-row">
-      <h1>Administration</h1>
+      <div class="admin-title">
+        <h1>Administration</h1>
+        <% if !scopes.empty? %>
+          <nav class="admin-scopes" aria-label="What to administer">
+            <% scopes.map do |door| %>
+              <button type="button" class="view<% if door.current? %> current<% end %>" data-event="administration-open" data-section="<%= door.key %>"<% if door.current? %> aria-current="true"<% end %>><%= door.caption %></button>
+            <% end %>
+          </nav>
+        <% end %>
+      </div>
       <div class="views"><button type="button" class="view" data-event="administration-close" title="Back to the chat">✕</button></div>
     </div>
     <nav class="admin-tabs" aria-label="Administration">
-      <div class="admin-group" role="group" aria-label="<%= organization %>">
-        <span class="admin-scope"><%= organization %></span>
-        <% own.map do |door| %>
-          <button type="button" data-event="administration-open" data-section="<%= door.key %>"<% if door.current? %> aria-current="page"<% end %>><%= door.caption %></button>
-        <% end %>
-      </div>
-      <% if !server.empty? %>
-        <div class="admin-group" role="group" aria-label="Whole server">
-          <span class="admin-scope">Whole server</span>
-          <% server.map do |door| %>
-            <button type="button" data-event="administration-open" data-section="<%= door.key %>"<% if door.current? %> aria-current="page"<% end %>><%= door.caption %></button>
-          <% end %>
-        </div>
+      <% doors.map do |door| %>
+        <button type="button" class="view<% if door.current? %> current<% end %>" data-event="administration-open" data-section="<%= door.key %>"<% if door.current? %> aria-current="page"<% end %>><%= door.caption %></button>
       <% end %>
     </nav>
   </header>
-  <div class="settings-scroll">
+  <div class="settings-scroll" id="section-<%= open %>">
     <div class="admin">
       <% if !secret.empty? %>
         <div class="secret" role="status">

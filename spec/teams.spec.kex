@@ -12,6 +12,12 @@ foul createDesign(world: World) -> Tab do
   made
 end
 
+# The lines under the first team of the sidebar, or "".
+let nested(page: String) -> String do
+  let after = page.split("<ul class=\"entries nested\">").at(1).or("")
+  after.split("</ul>").first.or("")
+end
+
 describe("App.Live.Teams, making one") do
   it("makes a team with whoever made it in it, its handle from its name") do
     with Harmat.Connection = fresh() do
@@ -171,6 +177,39 @@ describe("App.Live.Teams, who is in one") do
   end
 end
 
+describe("App.Views.Chat, a team's channels") do
+  it("lists them under the team, and the others under Channels") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let design = createDesign(world)
+      let team = design.team.as(String)
+      stepped(world, world.ada, Tab {}, [("event", "channel-create"), ("title", "open"), ("access", "public")])
+      let (crew, _) = stepped(world, world.ada, Tab {}, [("event", "channel-create"), ("title", "crew"), ("access", "public"), ("team", team)])
+      let (secret, _) = stepped(world, world.ada, Tab {}, [("event", "channel-create"), ("title", "secret"), ("access", "private"), ("team", team)])
+      let line = "data-id=\"${crew.conversation}\""
+
+      let owned = nested(shown(world, world.ada, Tab {}))
+      Assert.truthy(owned.contains?(line))
+      Assert.truthy(owned.contains?("🔒 secret"))
+      Assert.falsy(owned.contains?("# open"))
+
+      # Eve is not in the team: its public channel is there for her too.
+      let eves = shown(world, world.eve, Tab {})
+      Assert.truthy(nested(eves).contains?(line))
+      Assert.falsy(eves.contains?("data-id=\"${secret.conversation}\""))
+      Assert.equal(eves.split(line).count, 2)
+
+      # Taken from the team, it is among the others again.
+      let settings = [("event", "channel-configure"), ("access", "public"), ("bot-access", "all_bots"), ("team", "")]
+      let (_, taken) = stepped(world, world.ada, crew, settings)
+      Assert.truthy(taken)
+      let after = shown(world, world.eve, Tab {})
+      Assert.truthy(after.contains?(line))
+      Assert.equal(nested(after), "")
+    end
+  end
+end
+
 describe("App.Live.Teams, opening one") do
   it("opens a team beside the conversation, in place of a thread or a profile") do
     with Harmat.Connection = fresh() do
@@ -180,6 +219,11 @@ describe("App.Live.Teams, opening one") do
       Assert.equal(opened.team, design.team)
       Assert.equal(opened.thread, "")
       Assert.equal(opened.profile, "")
+      # In the sidebar one line is the conversation's, and the team's is
+      # marked apart from it.
+      let page = shown(world, world.bob, opened)
+      Assert.equal(page.split("class=\"entry current").count, 2)
+      Assert.equal(page.split("class=\"entry beside").count, 2)
       let (closed, _) = stepped(world, world.bob, opened, [("event", "team-close")])
       Assert.equal(closed.team, "")
     end

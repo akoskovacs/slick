@@ -83,6 +83,9 @@ foul openAdministration(page: Shakespeare.Page, section: String) -> Void or! Str
   page.locator("#account summary").click().try
   page.locator("#account button[data-event='administration-open']").click().try
   Shakespeare.expect(page.locator(".administration")).toBeVisible()
+  if ["accounts", "server-bots", "settings"].contains?(section)
+    page.locator(".admin-scopes button[data-section='accounts']").click().try
+  end
   page.locator(".admin-tabs button[data-section='${section}']").click().try
   Shakespeare.expect(page.locator(".admin-tabs button[data-section='${section}'][aria-current]")).toHaveCount(1)
   Ok(())
@@ -532,8 +535,9 @@ describe("Slick in a browser, administering the server") do
 
         signIn(ada, fixture.base, "ada@example.com").try
         openAdministration(ada, "settings").try
+        Shakespeare.expect(ada.locator("#section-settings")).toHaveCount(1)
         ada.locator("input[name=registration][value=anyone]").click().try
-        ada.getByRole("button", "Save").click().try
+        ada.getByRole("button", "Save changes").click().try
         Shakespeare.expect(ada.locator(".notice")).toHaveText("Settings saved.")
         Shakespeare.expect(ada.locator("input[name=registration][value=anyone]:checked")).toHaveCount(1)
         guest.goto("${fixture.base}/register").try
@@ -543,7 +547,7 @@ describe("Slick in a browser, administering the server") do
         ada.locator(".admin-tabs button[data-section='settings']").click().try
         Shakespeare.expect(ada.locator(".notice")).toHaveCount(0)
         ada.locator("input[name=registration][value=restricted]").click().try
-        ada.getByRole("button", "Save").click().try
+        ada.getByRole("button", "Save changes").click().try
         Shakespeare.expect(ada.locator(".notice")).toHaveText("Settings saved.")
         Shakespeare.expect(ada.locator("input[name=registration][value=restricted]:checked")).toHaveCount(1)
         guest.goto("${fixture.base}/signin").try

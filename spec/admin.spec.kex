@@ -95,7 +95,19 @@ describe("The administration") do
       let menu = "data-event=\"administration-open\""
       Assert.falsy(shown(world, world.bob, world.acme).contains?(menu))
       Assert.truthy(shown(world, world.ada, world.acme).contains?(menu))
-      Assert.falsy(shown(world, world.ada, opened(world.ada, "people")).contains?("Whole server"))
+
+      # Only a server administrator picks between the two, and sees the tabs
+      # of one of them at a time.
+      let adas = shown(world, world.ada, opened(world.ada, "people"))
+      Assert.falsy(adas.contains?("admin-scopes"))
+      Assert.falsy(adas.contains?("data-section=\"accounts\""))
+      let within = shown(world, world.eve, opened(world.eve, "people"))
+      Assert.truthy(within.contains?("admin-scopes"))
+      Assert.truthy(within.contains?("data-section=\"channels\""))
+      Assert.falsy(within.contains?("data-section=\"settings\""))
+      let overall = shown(world, world.eve, opened(world.eve, "accounts"))
+      Assert.truthy(overall.contains?("data-section=\"settings\""))
+      Assert.falsy(overall.contains?("data-section=\"channels\""))
     end
   end
 
@@ -111,7 +123,7 @@ describe("The administration") do
       Assert.truthy(accounts.contains?("bob@example.com"))
       Assert.truthy(accounts.contains?("Acme Corp, Other"))
       DB.Repositories.Grants.revoke(Grant.idFor(Grant.UserSubject, world.ada.id.as(GrantSubjectId), Grant.ServerResource, "".as(Grant.GrantResourceId)))
-      Assert.falsy(shown(world, world.ada, Tab { ...world.acme, section: AccountsSection }).contains?("Whole server"))
+      Assert.falsy(shown(world, world.ada, Tab { ...world.acme, section: AccountsSection }).contains?("data-section=\"accounts\""))
       let (closed, _) = stepped(world, world.ada, Tab { ...world.acme, section: AccountsSection }, [("event", "refresh")])
       Assert.equal(closed.section, NoSection)
     end

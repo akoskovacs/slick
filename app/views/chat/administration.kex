@@ -53,7 +53,9 @@ let accountsPartial = Template.html(Kex.embed("_admin_accounts.html.ket"))
 let machinesPartial = Template.html(Kex.embed("_admin_machines.html.ket"))
 let settingsPartial = Template.html(Kex.embed("_admin_settings.html.ket"))
 
-# The section a tab has open, under the tabs this person may go to.
+# The section a tab has open, under the tabs beside it. A server
+# administrator picks what the tabs are for first: the organization, or the
+# server. Each opens at its first tab.
 let pane(tab: Tab, me: User, sidebar: Sidebar) -> String do
   let doors = { |pairs: [(Section, String, String)]| pairs.map { |section, key, caption| Door { key: key, caption: caption, current?: section == tab.section } } }
   let own = doors([
@@ -67,12 +69,20 @@ let pane(tab: Tab, me: User, sidebar: Sidebar) -> String do
     (ServerBotsSection, "server-bots", "All bots"),
     (SettingsSection, "settings", "Settings")
   ])
+  let everywhere? = server.any?(&.current?)
+  let scopes = [
+    Door { key: "people", caption: sidebar.organization.name, current?: !everywhere? },
+    Door { key: "accounts", caption: "Server", current?: everywhere? }
+  ]
+  let shown = everywhere? then server else own
+  # The section's own element, by its key: each starts at its top.
+  let place = shown.find(&.current?).map(&.key).or("")
   # While a dialog is open over it, a secret is the dialog's to show.
   let secret = tab.dialog == App.Live.Tab.NoDialog then tab.secret else ""
   framePartial(
-    sidebar.organization.name,
-    own,
-    sidebar.serverAdmin? then server else [],
+    sidebar.serverAdmin? then scopes else [],
+    shown,
+    place,
     secret,
     tab.section == BotsSection then "The token for ${tab.secretFor}" else tab.secretFor,
     content(tab.section, tab, me, sidebar)
