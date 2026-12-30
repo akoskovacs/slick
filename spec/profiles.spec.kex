@@ -64,7 +64,8 @@ describe("App.Live.Profiles, opening one") do
       Assert.truthy(card.contains?("aria-label=\"Profile of Bob\""))
       Assert.truthy(card.contains?("mailto:bob@example.com"))
       Assert.truthy(card.contains?("data-event=\"direct-open\" data-user=\"${world.bob.id}\""))
-      Assert.truthy(card.contains?("Manage member"))
+      # Roles are given in the administration.
+      Assert.falsy(card.contains?("role-set"))
     end
   end
 

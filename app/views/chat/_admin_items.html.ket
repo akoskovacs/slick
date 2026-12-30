@@ -1,0 +1,28 @@
+---
+params: [items: [Item], dialog: String, making: String, none: String, note: String]
+---
+<div class="admin-bar">
+  <button type="button" data-event="dialog-open" data-dialog="<%= dialog %>"><%= making %></button>
+</div>
+<% if items.empty? %>
+  <p class="hint"><%= none %></p>
+<% else %>
+  <ul class="accounts">
+    <% items.map do |item| %>
+      <li class="account">
+        <div class="account-who">
+          <strong><%= item.caption %></strong>
+          <% if !item.tag.empty? %><span class="tag"><%= item.tag %></span><% end %>
+          <span class="hint"><%= item.hint %></span>
+          <% if !item.more.empty? %><span class="hint"><%= item.more %></span><% end %>
+        </div>
+        <div class="account-actions">
+          <button type="button" data-event="<%= item.action %>" data-id="<%= item.key %>" aria-label="<%= item.label %> <%= item.caption %>"><%= item.label %></button>
+        </div>
+      </li>
+    <% end %>
+  </ul>
+<% end %>
+<% if !note.empty? %>
+  <p class="hint"><%= note %></p>
+<% end %>

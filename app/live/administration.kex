@@ -1,0 +1,271 @@
+# Administration from a tab, in place of the conversation. Its sections are
+# of two kinds: an organization's (people, teams, channels, bots) for its
+# administrators, and the server's (accounts, bots, settings) for server
+# administrators.
+#
+# What is done to people, teams and bots of an organization is answered by
+# the parts of Slick they belong to; what is done to the server is here.
+module App.Live.Administration
+
+using App.Live.Event, only: [Event]
+using App.Live.Outcome, only: [Outcome, failed]
+using App.Live.Tab, only: [
+  Tab, Section, NoSection, PeopleSection, TeamsSection, ChannelsSection,
+  BotsSection, AccountsSection, ServerBotsSection, SettingsSection
+]
+using App.Models.Conversation, only: [Conversation]
+using App.Models.Grant, as: Grant
+using App.Models.Grant, only: [GrantResourceId]
+using App.Models.Ids, only: [UserId]
+using App.Models.Message, only: [MessageId]
+using App.Models.Organization, only: [Organization, OrganizationId]
+using App.Models.Team, only: [TeamId]
+using App.Models.User, as: User
+using App.Models.User, only: [User]
+using App.Services.Administration, as: Accounts
+using App.Services.Settings, as: Settings
+using App.Views.Chat.Page, only: [Account, Board, Holding, Machine]
+using DB.Repositories.Conversations, as: Conversations
+using DB.Repositories.Grants, as: Grants
+using DB.Repositories.Organizations, as: Organizations
+using DB.Repositories.Users, as: Users
+using Metro.Live.Socket, only: [changed, unchanged]
+
+# The tab, with its section closed when this person may not see it: they
+# never could, or their role was taken back while it was open.
+foul permitted(user: User, tab: Tab, organizationId: OrganizationId) -> Tab do
+  return tab if tab.section == NoSection
+
+  let allowed? = server?(tab.section) then user.serverAdmin? else user.canManage?(organizationId)
+  allowed? then tab else Tab { ...tab, section: NoSection }
+end
+
+# What the section a tab has open lists, and nothing for any other. The tab
+# is a `permitted` one.
+foul boardOf(user: User, tab: Tab, organization: Organization) -> Board do
+  match tab.section do
+    ChannelsSection   => channelBoard(user, organization)
+    AccountsSection   => Board { accounts: accounts(user, tab.sought), editing: editing(tab) }
+    ServerBotsSection => Board { machines: machines }
+    SettingsSection   => Board {
+      registration?: Settings.anyone?(Settings.Registration),
+      organizations?: Settings.anyone?(Settings.OrganizationCreation)
+    }
+    _                 => Board {}
+  end
+end
+
+# What this part answers, of the events config/live.kex routes to it, by
+# their whole names; any other does nothing. Everything below the first
+# three is a server administrator's.
+on : String -> Event -> Outcome
+foul on("administration-open", event) = open(event.user, event.tab, event.given("section"))
+foul on("administration-close", event) = unchanged(Tab { ...event.tab.closed, section: NoSection })
+foul on("administration-search", event) = unchanged(Tab { ...event.tab.closed, sought: event.typed("q") })
+foul on(name, event) = event.user.serverAdmin? then administer(name, event) else unchanged(event.tab)
+
+private do
+  let server?(section: Section) -> Bool = [AccountsSection, ServerBotsSection, SettingsSection].contains?(section)
+
+  foul open(user: User, tab: Tab, name: String) -> Outcome do
+    let opened = Tab {
+      ...tab.closed,
+      thread: "".as(MessageId),
+      profile: "".as(UserId),
+      team: "".as(TeamId),
+      sought: "",
+      section: sectionFrom(name)
+    }
+    let allowed? = user.home(tab.organization)
+      .map { |organization| permitted(user, opened, organization.id).section != NoSection }
+      .or(false)
+    unchanged(allowed? then opened else tab)
+  end
+
+  sectionFrom : String -> Section
+  let sectionFrom("people") = PeopleSection
+  let sectionFrom("teams") = TeamsSection
+  let sectionFrom("channels") = ChannelsSection
+  let sectionFrom("bots") = BotsSection
+  let sectionFrom("accounts") = AccountsSection
+  let sectionFrom("server-bots") = ServerBotsSection
+  let sectionFrom("settings") = SettingsSection
+  let sectionFrom(_) = NoSection
+
+  administer : String -> Event -> Outcome
+  foul administer("account-suspend", event) do
+    finish(event, "suspended", Accounts.suspend(event.user, chosen(event)))
+  end
+  foul administer("account-restore", event) do
+    finish(event, "restored", Accounts.restore(event.user, chosen(event)))
+  end
+  foul administer("account-promote", event) do
+    finish(event, "a server administrator now", Accounts.promote(event.user, chosen(event)))
+  end
+  foul administer("account-demote", event) do
+    finish(event, "no longer a server administrator", Accounts.demote(event.user, chosen(event)))
+  end
+  foul administer("account-remove", event) do
+    finish(event, "deleted", Accounts.removeBot(chosen(event)))
+  end
+  foul administer("account-password", event) do
+    reveal(event, "The new password of", Accounts.resetPassword(event.user, chosen(event)))
+  end
+  foul administer("account-token", event) do
+    reveal(event, "The new token of", Accounts.renewToken(chosen(event)))
+  end
+  foul administer("account-edit", event) do
+    unchanged(Tab { ...event.tab.closed, dialog: App.Live.Tab.AccountDialog, account: chosen(event) })
+  end
+  foul administer("account-update", event) do
+    match Users.find(chosen(event)) do
+      Ok(Just(user)) when !user.bot? => App.Live.Profiles.revise(event.tab, user, App.Live.Tab.AccountDialog, event.entries)
+      _                              => failed(event.tab, "There is no such account.")
+    end
+  end
+  foul administer("server-configure", event) = configure(event)
+  foul administer(_, event) = unchanged(event.tab)
+
+  let chosen(event: Event) -> UserId = event.given("user").as(UserId)
+
+  foul finish(event: Event, what: String, done: User or! String) -> Outcome do
+    match done do
+      Ok(user)      => do
+        disconnect(event, user)
+        changed(Tab { ...event.tab.closed, notice: "${user.shown} is ${what}." })
+      end
+      Error(reason) => failed(event.tab, reason)
+    end
+  end
+
+  # Shows a password or a token in this tab until the next thing done, and
+  # nowhere after that.
+  foul reveal(event: Event, whose: String, done: (User, String) or! String) -> Outcome do
+    match done do
+      Ok((user, secret)) => do
+        disconnect(event, user)
+        changed(Tab { ...event.tab.closed, secret: secret, secretFor: "${whose} ${user.shown}" })
+      end
+      Error(reason)      => failed(event.tab, reason)
+    end
+  end
+
+  # A bot has to connect again, and so do the bots of a person, who may have
+  # been suspended.
+  foul disconnect(event: Event, user: User) -> Void do
+    let bots = user.bot? then [user] else Users.botsOf(user.id).or([])
+    bots.each { |bot| event.bus.dismiss(bot.id) }
+  end
+
+  # Saves who may do what; an answer that is not one of the choices changes
+  # nothing.
+  foul configure(event: Event) -> Outcome do
+    match (allowed(event, "registration"), allowed(event, "organizations")) do
+      (Just(accounts), Just(creation)) => match allow(accounts, creation) do
+        Ok(_)         => changed(Tab { ...event.tab.closed, notice: "Settings saved." })
+        Error(reason) => failed(event.tab, reason)
+      end
+      _                                => failed(event.tab, "Choose one answer for each setting.")
+    end
+  end
+
+  foul allow(accounts: Bool, creation: Bool) -> Integer or! String do
+    Settings.allowAnyone(Settings.Registration, accounts).try
+    Settings.allowAnyone(Settings.OrganizationCreation, creation)
+  end
+
+  # Whether a field of the settings lets anyone; `None` when it says neither.
+  let allowed(event: Event, field: String) -> Bool? do
+    match event.given(field) do
+      "anyone"     => Just(true)
+      "restricted" => Just(false)
+      _            => None
+    end
+  end
+
+  # The person whose profile is being changed.
+  foul editing(tab: Tab) -> User? do
+    return None if tab.dialog != App.Live.Tab.AccountDialog
+
+    match Users.find(tab.account) do
+      Ok(Just(user)) when !user.bot? => Just(user)
+      _                              => None
+    end
+  end
+
+  # The people on the server whose name or email has `sought` in it.
+  foul accounts(me: User, sought: String) -> [Account] do
+    let places = placesById
+    let administrators = User.serverAdmins.or([])
+    let direct = Grants.roleHolders(Grant.ServerResource, "".as(GrantResourceId), Grant.Admin).or([])
+    Users.everyone
+      .or([])
+      .reject(&.bot?)
+      .filter { |user| "${user.shown} ${user.name} ${user.email}".lowerCase.contains?(sought.lowerCase) }
+      .map do |user|
+        Account {
+          key: user.id.as(String),
+          caption: user.shown,
+          mail: user.email,
+          places: places.get(user.id).or([]).join(", "),
+          me?: user.id == me.id,
+          administrator?: administrators.contains?(user.id),
+          removable?: direct.contains?(user.id),
+          suspended?: user.suspended?
+        }
+      end
+  end
+
+  # Every bot on the server.
+  foul machines -> [Machine] do
+    let everyone = Users.everyone.or([])
+    let organizations = Organizations.all.or([])
+    let places = placesById
+    everyone.filter(&.bot?).map do |bot|
+      Machine {
+        key: bot.id.as(String),
+        caption: bot.name,
+        owner: ownerOf(bot, everyone, organizations),
+        places: places.get(bot.id).or([]).join(", "),
+        suspended?: bot.suspended?
+      }
+    end
+  end
+
+  let ownerOf(bot: User, everyone: [User], organizations: [Organization]) -> String do
+    let person = everyone.find { |user| user.id == bot.ownerId }.map(&.shown)
+    let organization = organizations.find { |each| each.id == bot.ownerOrganizationId }.map(&.name)
+    person.or(organization.or("Nobody"))
+  end
+
+  # The names of the organizations each account is in, by its id.
+  foul placesById -> {UserId: [String]} do
+    let organizations = Organizations.all.or([])
+    let ids = organizations.map { |each| each.id.as(GrantResourceId) }
+    let grants = Grants.membersOf(Grant.OrganizationResource, ids).or({})
+    organizations.reduce({}) do |found, organization|
+      let members = grants.get(organization.id.as(GrantResourceId)).or([])
+      members.reduce(found) { |places, id| places.put(id, places.get(id).or([]) + [organization.name]) }
+    end
+  end
+
+  # The channels this person may read, with who manages each, and how many
+  # private ones there are besides: being an administrator lets nobody into
+  # those.
+  foul channelBoard(user: User, organization: Organization) -> Board do
+    let channels = Conversations.channels(organization.id).or([])
+    let readable = user.readable(channels)
+    let ids = readable.map { |channel| channel.id.as(GrantResourceId) }
+    let grants = Grants.overEach(Grant.ConversationResource, ids).or({})
+    let holdings = readable.map do |channel|
+      Holding {
+        channel: channel,
+        managers: grants.get(channel.id.as(GrantResourceId))
+          .or([])
+          .filter { |grant| grant.role == Grant.Admin }
+          .into { |grant| grant.userId.map { |id| [id] }.or([]) }
+      }
+    end
+    Board { holdings: holdings, hidden: channels.count - readable.count }
+  end
+end

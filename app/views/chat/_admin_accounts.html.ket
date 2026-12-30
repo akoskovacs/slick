@@ -1,0 +1,41 @@
+---
+params: [sought: String, accounts: [Account]]
+---
+<form class="admin-search" data-live="administration-search" data-live-quiet role="search">
+  <input type="search" name="q" value="<%= sought %>" placeholder="Name or email" aria-label="Search accounts">
+  <button type="submit">Search</button>
+</form>
+<% if accounts.empty? %>
+  <p class="hint">Nobody matches.</p>
+<% else %>
+  <ul class="accounts">
+    <% accounts.map do |account| %>
+      <li id="account-<%= account.key %>" class="account">
+        <div class="account-who">
+          <strong><%= account.caption %></strong>
+          <% if account.me? %><span class="tag">You</span><% end %>
+          <% if account.administrator? %><span class="tag">Server administrator</span><% end %>
+          <% if account.suspended? %><span class="tag warn">Suspended</span><% end %>
+          <span class="hint"><%= account.mail %></span>
+          <span class="hint"><% if account.places.empty? %>In no organization<% else %><%= account.places %><% end %></span>
+        </div>
+        <div class="account-actions">
+          <button type="button" class="quiet" data-event="account-edit" data-user="<%= account.key %>">Edit profile</button>
+          <% if !account.me? %>
+            <% if account.removable? %>
+              <button type="button" class="quiet" data-event="account-demote" data-user="<%= account.key %>">Remove as server administrator</button>
+            <% elif !account.administrator? && !account.suspended? %>
+              <button type="button" class="quiet" data-event="account-promote" data-user="<%= account.key %>">Make server administrator</button>
+            <% end %>
+            <button type="button" class="quiet" data-event="account-password" data-user="<%= account.key %>">Reset password</button>
+            <% if account.suspended? %>
+              <button type="button" data-event="account-restore" data-user="<%= account.key %>">Restore</button>
+            <% else %>
+              <button type="button" data-event="account-suspend" data-user="<%= account.key %>">Suspend</button>
+            <% end %>
+          <% end %>
+        </div>
+      </li>
+    <% end %>
+  </ul>
+<% end %>

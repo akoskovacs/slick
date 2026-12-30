@@ -6,37 +6,14 @@ module App.Views.Chat.Dialogs
 using App.Live.Tab, only: [
   Tab, Dialog, StatusDialog, ProfileDialog, BotsDialog, ChannelDialog,
   PromoteDialog, GroupDialog, AdmitDialog, TeamDialog, TeamEditDialog,
-  OrganizationDialog, InviteDialog, PeopleDialog
+  OrganizationDialog, AccountDialog
 ]
 using App.Models.Conversation, only: [Conversation]
-using App.Models.Grant, as: Grant
 using App.Models.User, only: [User]
 using App.Models.User, as: User
 using App.Models.Emoji, as: Emoji
+using App.Views.Chat.Bots, only: [robots]
 using App.Views.Chat.Page, only: [Sidebar]
-using App.Views.Chat.Names, only: [dated]
-
-# One of my bots, in the bots dialog.
-record Robot do
-  key : String
-  caption : String
-  # Whether it is in the organization the tab is in, and what that is called.
-  here? : Bool
-  spot : String
-  # Whose it is, in words.
-  belonging : String = ""
-  # The people who may be its operators, as the choices of them, and how
-  # many are now.
-  operators : String = ""
-  operated : Integer = 0
-end
-
-# Somebody who may be a bot's operator, in the bots dialog.
-record Operator do
-  key : String
-  caption : String
-  chosen? : Bool = false
-end
 
 # One detail in the form that changes a profile.
 record Detail do
@@ -51,19 +28,6 @@ record Detail do
   locked? : Bool = false
 end
 
-# Somebody in the organization, in the dialog that manages its people.
-record Colleague do
-  key : String
-  caption : String
-  mail : String
-  initial : String
-  tint : String
-  # Their role in the organization, as the one of these that is true.
-  member? : Bool = false
-  admin? : Bool = false
-  readOnly? : Bool = false
-end
-
 # Somebody who can be picked, in a dialog that picks people.
 record Pick do
   key : String
@@ -71,8 +35,6 @@ record Pick do
   badged : String = ""
 end
 
-let botPartial = Template.html(Kex.embed("_bot.html.ket"))
-let operatorPartial = Template.html(Kex.embed("_operator.html.ket"))
 let botsPartial = Template.html(Kex.embed("_bots.html.ket"))
 let dialogPartial = Template.html(Kex.embed("_dialog.html.ket"))
 let channelPartial = Template.html(Kex.embed("_channel.html.ket"))
@@ -82,9 +44,6 @@ let teamFormPartial = Template.html(Kex.embed("_team_form.html.ket"))
 let moodPartial = Template.html(Kex.embed("_mood.html.ket"))
 let detailsPartial = Template.html(Kex.embed("_details.html.ket"))
 let detailPartial = Template.html(Kex.embed("_detail.html.ket"))
-let managePeoplePartial = Template.html(Kex.embed("_manage_people.html.ket"))
-let invitationPartial = Template.html(Kex.embed("_invitation.html.ket"))
-let colleaguePartial = Template.html(Kex.embed("_colleague.html.ket"))
 
 # The dialog a tab has open, if any.
 dialog : Tab -> Sidebar -> User -> Conversation? -> String
@@ -103,51 +62,19 @@ private do
   end
 
   let shown(ProfileDialog, tab, sidebar, me, conversation) do
-    let inputs = User.DETAILS.map do |column, label, longest|
-      detailPartial(Detail {
-        key: Harmat.Database.spelled(column),
-        caption: label,
-        worth: me.detail(column),
-        longest: "${longest}",
-        hint: column == User.TimeZone then "Europe/Budapest" else "",
-        long?: column == User.Bio,
-        locked?: me.locked?(column)
-      })
-    end
-    return detailsPartial(
-      inputs.join("\n"),
-      me.nicknameShown?,
-      tab.dialogProblem,
-      !me.managed.empty?
-    )
+    return details(tab, me, "Edit your profile", "What people see when they open your profile.", "profile-update")
+  end
+
+  let shown(AccountDialog, tab, sidebar, me, conversation) do
+    return sidebar.board.editing
+      .map { |person| details(tab, person, "Edit the profile of ${person.shown}", "What people see when they open it, in every organization they are in.", "account-update") }
+      .or("")
   end
 
   let shown(BotsDialog, tab, sidebar, me, conversation) do
-    let rows = sidebar.bots.map do |bot|
-      let shared = !bot.ownerOrganizationId.empty?
-      let chosen = sidebar.operators.get(bot.id).or([])
-      let choices = sidebar.people
-        .filter { |person| !person.bot? }
-        .map do |person|
-          operatorPartial(Operator {
-            key: person.id.as(String),
-            caption: person.shown,
-            chosen?: chosen.contains?(person.id)
-          })
-        end
-      botPartial(Robot {
-        key: bot.id.as(String),
-        caption: bot.shown,
-        here?: shared || sidebar.people.any? { |person| person.id == bot.id },
-        spot: sidebar.organization.name,
-        belonging: shared then "belongs to ${sidebar.organization.name}" else "yours",
-        operators: choices.join("\n"),
-        operated: chosen.count
-      })
-    end
     return botsPartial(
       sidebar.organization.name,
-      rows.join("\n"),
+      robots(sidebar),
       tab.dialogProblem,
       tab.secret,
       tab.secretFor
@@ -256,60 +183,31 @@ private do
     )
   end
 
-  let shown(InviteDialog, tab, sidebar, me, conversation) do
-    return dialogPartial(
-      "Add people to ${sidebar.organization.name}",
-      "The email somebody registered with. They are in as soon as you add them.",
-      "invite-send",
-      "email",
-      "name@example.com",
-      tab.dialogProblem,
-      "Add"
-    )
-  end
-  let shown(PeopleDialog, tab, sidebar, me, conversation) do
-    let others = sidebar.people
-      .filter { |person| !person.bot? && person.id != me.id && sidebar.roles.get(person.id).set? }
-    let rows = others
-      .map do |person|
-        let role = sidebar.roles.get(person.id).or(Grant.Member)
-        colleaguePartial(Colleague {
-          key: person.id.as(String),
-          caption: person.shown,
-          mail: person.email,
-          initial: person.shown.take(1).upperCase,
-          tint: "${BEAM.erlang.phash2(person.id, 8)}",
-          member?: role == Grant.Member,
-          admin?: role == Grant.Admin,
-          readOnly?: role == Grant.ReadOnly
-        })
-      end
-      .join("\n")
-    let empty = rows.empty? then "<li class='empty'>No other people in this organization yet.</li>" else rows
-    let counted = others.count == 1 then "1 other person" else "${others.count} other people"
-    return managePeoplePartial(sidebar.organization.name, empty, counted, tab.dialogProblem, invitation(sidebar))
-  end
   let shown(_, tab, sidebar, me, conversation) = ""
 
-  # The link into the organization, in a message ready to be sent. The page
-  # puts its own address before the path (`Invitation`, in app.js).
-  let invitation(sidebar: Sidebar) -> String do
-    let name = sidebar.organization.name
-    match sidebar.invitation do
-      None => invitationPartial(name, "", "")
-      Just(open) => do
-        let path = Config.RoutePaths.invitation.filled({"token": open.token})
-        let message = [
-          "You are invited to ${name} on Slick.",
-          "",
-          "Open this link to make an account and join:",
-          path,
-          "",
-          "It works until ${dated(open.expiresAt)} UTC."
-        ].join("\n")
-        invitationPartial(name, path, message)
-      end
+  # The form that changes somebody's profile.
+  let details(tab: Tab, person: User, heading: String, lead: String, verb: String) -> String do
+    let inputs = User.DETAILS.map do |column, label, longest|
+      detailPartial(Detail {
+        key: Harmat.Database.spelled(column),
+        caption: label,
+        worth: person.detail(column),
+        longest: "${longest}",
+        hint: column == User.TimeZone then "Europe/Budapest" else "",
+        long?: column == User.Bio,
+        locked?: person.locked?(column)
+      })
     end
+    detailsPartial(
+      heading,
+      lead,
+      verb,
+      person.id.as(String),
+      inputs.join("\n"),
+      person.nicknameShown?,
+      tab.dialogProblem,
+      !person.managed.empty?
+    )
   end
 
   # People to pick, as checkboxes.

@@ -1,16 +1,17 @@
 ---
-params: [rows: String, nicknamed?: Bool, problem: String, synced?: Bool]
+params: [heading: String, lead: String, verb: String, whose: String, rows: String, nicknamed?: Bool, problem: String, synced?: Bool]
 ---
 <div class="backdrop">
   <section class="editor" id="editor" role="dialog"
-    aria-modal="true" aria-label="Edit your profile">
-    <h2>Edit your profile</h2>
-    <p class="hint">What people see when they open your profile.</p>
-    <form class="asking details-form" data-live="profile-update" data-live-quiet>
+    aria-modal="true" aria-label="<%= heading %>">
+    <h2><%= heading %></h2>
+    <p class="hint"><%= lead %></p>
+    <form class="asking details-form" data-live="<%= verb %>" data-live-quiet>
+      <input type="hidden" name="user" value="<%= whose %>">
       <%== rows %>
       <label class="choice">
         <input type="checkbox" name="show_nickname" value="yes"<% if nicknamed? %> checked<% end %>>
-        Go by my nickname: show it instead of my name
+        Go by the nickname: show it instead of the name
       </label>
       <% if synced? %>
         <p class="hint">🔒 Kept in sync from your organization's directory: change it there.</p>

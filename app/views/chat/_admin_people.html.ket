@@ -1,0 +1,23 @@
+---
+params: [organization: String, rows: String, counted: String, invitation: String]
+---
+<div class="admin-card">
+  <form class="people-invite" data-live="invite-send" data-live-quiet>
+    <label for="invite-email">Add somebody who has an account</label>
+    <div class="people-invite-row">
+      <input id="invite-email" name="email" type="email" placeholder="name@example.com" autocomplete="off">
+      <button type="submit" class="send">Add</button>
+    </div>
+  </form>
+  <%== invitation %>
+</div>
+<div class="admin-card">
+  <h3 class="managed-count"><%= counted %></h3>
+  <ul class="managed-people">
+    <% if rows.empty? %>
+      <li class="empty">No other people in <%= organization %> yet.</li>
+    <% else %>
+      <%== rows %>
+    <% end %>
+  </ul>
+</div>

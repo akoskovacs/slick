@@ -8,7 +8,7 @@ using App.Live.Outcome, only: [Outcome]
 using App.Live.Tab, only: [
   Tab, Dialog, ConversationView, FilesView, SettingsView,
   ChannelDialog, GroupDialog, PromoteDialog, AdmitDialog, TeamDialog,
-  TeamEditDialog, OrganizationDialog, InviteDialog, PeopleDialog, StatusDialog,
+  TeamEditDialog, OrganizationDialog, StatusDialog,
   ProfileDialog, BotsDialog
 ]
 using App.Models.Message, only: [MessageId]
@@ -20,10 +20,7 @@ on : String -> Event -> Outcome
 foul on("dialog-open", event) do
   match dialogFrom(event.given("dialog")) do
     None => return unchanged(event.tab)
-    Just(dialog) => do
-      return unchanged(event.tab) if dialog == PeopleDialog && !event.user.canManage?(event.tab.organization)
-      return unchanged(Tab { ...event.tab.closed, dialog: dialog })
-    end
+    Just(dialog) => return unchanged(Tab { ...event.tab.closed, dialog: dialog })
   end
 end
 # Closing whatever is open over the conversation: `cancel`, from a button,
@@ -45,8 +42,6 @@ private do
   let dialogFrom("team") = Just(TeamDialog)
   let dialogFrom("team-edit") = Just(TeamEditDialog)
   let dialogFrom("organization") = Just(OrganizationDialog)
-  let dialogFrom("invite") = Just(InviteDialog)
-  let dialogFrom("people") = Just(PeopleDialog)
   let dialogFrom("status") = Just(StatusDialog)
   let dialogFrom("profile") = Just(ProfileDialog)
   let dialogFrom("bots") = Just(BotsDialog)

@@ -1,4 +1,4 @@
-using App.Live.Tab, only: [Tab, PeopleDialog]
+using App.Live.Tab, only: [Tab, PeopleSection]
 using Harmat.Database, as: Database
 using Metro.WebRequest, only: [WebRequest, build]
 using Spec.Support, only: [World, createLink, fresh, populated, registered, shown, stepped]
@@ -106,11 +106,11 @@ describe("An invitation's link") do
     with Harmat.Connection = fresh() do
       let world = populated()
       let link = createLink(world)
-      let managing = Tab { ...world.acme, dialog: PeopleDialog }
+      let managing = Tab { ...world.acme, section: PeopleSection }
       Assert.falsy(shown(world, world.bob, managing).contains?(link))
       let (refused, changed) = stepped(world, world.bob, managing, [("event", "invite-link-create")])
       Assert.falsy(changed)
-      Assert.truthy(refused.dialogProblem.contains?("Only an administrator"))
+      Assert.truthy(refused.failure.contains?("Only an administrator"))
       stepped(world, world.bob, managing, [("event", "invite-link-revoke")])
       Assert.equal(site.call(build("GET", link)).code, 200)
     end
@@ -125,7 +125,7 @@ describe("An invitation's link") do
       let channels = { site.call(build("GET", "/api/acmecorp/channels", [("Authorization", "Bearer ${token}")])).code }
       Assert.equal(channels(), 200)
 
-      let managing = Tab { ...world.acme, dialog: PeopleDialog }
+      let managing = Tab { ...world.acme, section: PeopleSection }
       let (after, _) = stepped(world, world.ada, managing, [("event", "member-remove"), ("user", world.bob.id.as(String))])
       Assert.truthy(after.notice.contains?("link is turned off too"))
       Assert.falsy(channels() == 200)

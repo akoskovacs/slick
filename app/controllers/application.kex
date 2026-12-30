@@ -96,17 +96,6 @@ foul signedIn() -> Plug do
   end
 end
 
-# Lets a server administrator through, noting who it is. To anyone else
-# there is nothing here.
-foul administrators -> Plug do
-  plug do |request|
-    match visitor(request) do
-      Just(user) => user.serverAdmin? then request.assign(:user, user) else request.plain(404, "Not found")
-      None       => request.redirect("/signin")
-    end
-  end
-end
-
 # The reverse, for the sign-in and registration pages.
 foul signedOut() -> Plug do
   plug do |request|

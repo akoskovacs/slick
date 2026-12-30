@@ -3,7 +3,6 @@ params: [robot: Robot]
 ---
 <li>
   <strong><%= robot.caption %></strong>
-  <span class="hint"><%= robot.belonging %></span>
   <% if !robot.here? %>
     <button type="button" class="quiet" data-event="bot-add" data-id="<%= robot.key %>">Add to <%= robot.spot %></button>
   <% end %>

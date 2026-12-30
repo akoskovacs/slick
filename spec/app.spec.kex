@@ -801,10 +801,10 @@ describe("User, deciding from grants") do
       Assert.truthy(App.Live.Chat.markup(statuses, admin, Tab { organization: other.id }).contains?("Manage people"))
 
       let (manager, _) = step(statuses, admin, Tab { organization: other.id }, [
-        ("event", "dialog-open"), ("dialog", "people")
+        ("event", "administration-open"), ("section", "people")
       ])
-      Assert.equal(manager.dialog, App.Live.Tab.PeopleDialog)
-      Assert.truthy(App.Live.Chat.markup(statuses, admin, manager).contains?("Manage people in Other"))
+      Assert.equal(manager.section, App.Live.Tab.PeopleSection)
+      Assert.truthy(App.Live.Chat.markup(statuses, admin, manager).contains?("aria-label=\"Role for Ada\""))
 
       let (_, invited) = step(statuses, admin, manager, [
         ("event", "invite-send"), ("email", "bob@example.com")

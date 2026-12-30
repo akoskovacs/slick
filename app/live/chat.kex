@@ -15,7 +15,7 @@ using App.Models.Grant, as: Grant
 using App.Models.Grant, only: [GrantResourceId, GrantRole]
 using Metro.Live.Presence, only: [Presence, Note]
 using App.Live.Event, only: [Event, Routes]
-using App.Live.Tab, only: [Tab]
+using App.Live.Tab, only: [Tab, BotsSection, NoSection, PeopleSection]
 using App.Models.Conversation, only: [Conversation]
 using App.Models.Reading, only: [Reading]
 using App.Models.Organization, only: [Organization]
@@ -43,11 +43,14 @@ let WINDOW = 200
 markup : Server<Presence> -> User -> Tab -> String
 foul markup(statuses, user, tab) do
   match user.home(tab.organization) do
-    None => return App.Views.Chat.welcome(tab, user, user.serverAdmin?, user.canCreateOrganization?)
+    None => return App.Views.Chat.welcome(tab, user, user.canCreateOrganization?)
     Just(organization) => do
+      let place = App.Live.Administration.permitted(user, tab, organization.id)
       let marks : [Reading] = Readings.marks(user.id).or([])
-      let sidebar = sidebarOf(statuses, user, tab, organization)
-      let pane = user.visible(tab.organization, tab.conversation)
+      let sidebar = sidebarOf(statuses, user, place, organization)
+      # Under the administration no conversation is read, or marked so.
+      let open = place.section == NoSection then user.visible(tab.organization, tab.conversation) else None
+      let pane = open
         .map { |conversation| paneOf(statuses, user, tab, sidebar.people, conversation) }
         .or(App.Views.Chat.Page.Pane {})
       # Looking at a conversation reads it, before what is unread is counted.
@@ -55,7 +58,7 @@ foul markup(statuses, user, tab) do
         .map { |conversation| App.Live.Unread.markRead(user, marks, conversation, pane.messages, pane.thread, tab.attentive?) }
         .or(("", ""))
       let unread = App.Live.Unread.counts(user, organization, sidebar.organizations, marks, reading, readingThread)
-      return App.Views.Chat.index(tab, user, App.Views.Chat.Page.Sidebar { ...sidebar, unread: unread }, pane)
+      return App.Views.Chat.index(place, user, App.Views.Chat.Page.Sidebar { ...sidebar, unread: unread }, pane)
     end
   end
 end
@@ -68,11 +71,10 @@ private do
     let roster : [UserId] = Memberships.roster(organization.id).or([]).map { |id| id.as(UserId) }
     let everyone : [User] = Users.everyone.or([])
     let serverAdmins : [UserId] = User.serverAdmins().or([])
-    let bots : [User] = tab.dialog == App.Live.Tab.BotsDialog then user.manageableBots(organization) else []
+    let bots = botsFor(user, tab, organization)
     let roles : {UserId: GrantRole} = Grants.over(Grant.OrganizationResource, organization.id.as(GrantResourceId))
       .or([])
       .reduce({}) { |found, grant| grant.userId.map { |id| found.put(id, grant.role) }.or(found) }
-    let managing? = tab.dialog == App.Live.Tab.PeopleDialog && user.canManage?(organization.id)
     return App.Views.Chat.Page.Sidebar {
       organizations: user.organizations,
       organization: organization,
@@ -83,14 +85,24 @@ private do
       serverAdmins: serverAdmins,
       online: Metro.Live.Presence.online(statuses),
       bots: bots,
-      invitation: managing? then App.Services.Invitations.currentFor(organization.id) else None,
+      invitation: tab.section == PeopleSection then App.Services.Invitations.currentFor(organization.id) else None,
       operators: bots.reduce({}) { |found, bot| found.put(bot.id, DB.Repositories.BotOperators.forBot(bot.id).or([])) },
       drafts: Drafts.pending(user.id).or([]),
       roles: roles,
       administrator: user.canManage?(organization.id),
       serverAdmin?: user.serverAdmin?,
-      founder?: user.canCreateOrganization?
+      founder?: user.canCreateOrganization?,
+      board: App.Live.Administration.boardOf(user, tab, organization)
     }
+  end
+
+  # The bots a tab is looking after: a person's own in their dialog, and the
+  # organization's in its administration.
+  foul botsFor(user: User, tab: Tab, organization: Organization) -> [User] do
+    return Users.botsOf(user.id).or([]) if tab.dialog == App.Live.Tab.BotsDialog
+    return Users.botsOfOrganization(organization.id).or([]) if tab.section == BotsSection
+
+    []
   end
 
   # The conversation a tab shows, with what is beside it.
@@ -120,15 +132,20 @@ end
 handled : Routes -> Server<App.Live.Events.Bus> -> Server<Presence> -> User -> Tab -> [(String, String?)] -> (Tab, Bool)
 foul handled(routes, bus, statuses, user, tab, entries) do
   let name = Metro.Live.Socket.named(entries)
+  # A section of the administration this person may no longer see is closed
+  # before anything is done from it.
+  let here = tab.section == NoSection
+    then tab
+    else user.home(tab.organization).map { |organization| App.Live.Administration.permitted(user, tab, organization.id) }.or(tab)
   let event = Event {
     name: name,
     bus: bus,
     statuses: statuses,
     user: user,
-    tab: tab,
+    tab: here,
     entries: entries
   }
   return Metro.Live.Router.handlerFor(routes.handlers, name)
     .map { |answer| answer(name, event) }
-    .or((tab, false))
+    .or((here, false))
 end

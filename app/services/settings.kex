@@ -1,5 +1,5 @@
 # The settings of the server, which its administrators change at
-# /admin/settings. Each is read when it is needed: a change holds at once.
+# Administration, under Settings. Each is read when it is needed: a change holds at once.
 module App.Services.Settings
 
 using DB.Repositories.Organizations, as: Organizations

@@ -6,7 +6,7 @@ using Metro.Live.Socket, only: [field, unchanged, changed]
 using Metro.Validation, only: [rules, validates, sized]
 using App.Live.Outcome, only: [Outcome, refused]
 using App.Live.Event, only: [Event]
-using App.Live.Tab, only: [Tab]
+using App.Live.Tab, only: [Tab, Dialog]
 using App.Models.User, only: [User, UserDetail, Name]
 using App.Models.Ids, only: [UserId]
 using App.Models.Message, only: [MessageId]
@@ -32,39 +32,44 @@ foul open(user, tab, id) do
   end
 end
 
-# Changes somebody's own details. One a sync has taken over keeps what is
-# stored, whatever was sent for it: the form shows it, but only to read.
+# Changes somebody's own details.
 update : User -> Tab -> [(String, String?)] -> Outcome
 foul update(user, tab, entries) do
   match Users.find(user.id) do
-    Ok(Just(stored)) => do
-      let given = User.DETAILS.map do |column, _, _|
-        let kept = stored.locked?(column)
-        let key = Harmat.Database.spelled(column)
-        (column, kept then stored.detail(column) else field(entries, key).trim)
-      end
-      let problems = User.DETAILS.into do |column, label, longest|
-        faults(column, label, longest, chosen(given, column))
-      end
-      return refused(tab, App.Live.Tab.ProfileDialog, problems.first.or("")) if !problems.empty?
-
-      let described = User {
-        ...stored,
-        name: chosen(given, User.Name),
-        title: chosen(given, User.Title),
-        department: chosen(given, User.Department),
-        phone: chosen(given, User.Phone),
-        timeZone: chosen(given, User.TimeZone),
-        bio: chosen(given, User.Bio),
-        nickname: chosen(given, User.Nickname),
-        nicknameShown?: field(entries, "show_nickname") == "yes"
-      }
-      match described.save do
-        Ok(_) => return changed(tab.closed)
-        Error(reason) => return refused(tab, App.Live.Tab.ProfileDialog, reason)
-      end
-    end
+    Ok(Just(stored)) => return revise(tab, stored, App.Live.Tab.ProfileDialog, entries)
     _ => return unchanged(tab)
+  end
+end
+
+# Changes the details of somebody as they are stored, from the form in a
+# dialog. One a sync has taken over keeps what is stored, whatever was sent
+# for it: the form shows it, but only to read.
+revise : Tab -> User -> Dialog -> [(String, String?)] -> Outcome
+foul revise(tab, stored, dialog, entries) do
+  let given = User.DETAILS.map do |column, _, _|
+    let kept = stored.locked?(column)
+    let key = Harmat.Database.spelled(column)
+    (column, kept then stored.detail(column) else field(entries, key).trim)
+  end
+  let problems = User.DETAILS.into do |column, label, longest|
+    faults(column, label, longest, chosen(given, column))
+  end
+  return refused(tab, dialog, problems.first.or("")) if !problems.empty?
+
+  let described = User {
+    ...stored,
+    name: chosen(given, User.Name),
+    title: chosen(given, User.Title),
+    department: chosen(given, User.Department),
+    phone: chosen(given, User.Phone),
+    timeZone: chosen(given, User.TimeZone),
+    bio: chosen(given, User.Bio),
+    nickname: chosen(given, User.Nickname),
+    nicknameShown?: field(entries, "show_nickname") == "yes"
+  }
+  match described.save do
+    Ok(_) => return changed(tab.closed)
+    Error(reason) => return refused(tab, dialog, reason)
   end
 end
 

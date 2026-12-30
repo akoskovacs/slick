@@ -9,8 +9,19 @@ using App.Models.Ids, only: [UserId]
 using App.Models.Team, only: [TeamId]
 using App.Models.Attachment, only: [AttachmentId]
 
-type Dialog = NoDialog | ChannelDialog | GroupDialog | PromoteDialog | AdmitDialog | TeamDialog | TeamEditDialog | OrganizationDialog | InviteDialog | PeopleDialog | StatusDialog | ProfileDialog | BotsDialog
+type Dialog = NoDialog | ChannelDialog | GroupDialog | PromoteDialog | AdmitDialog | TeamDialog | TeamEditDialog | OrganizationDialog | StatusDialog | ProfileDialog | AccountDialog | BotsDialog
 type View = ConversationView | FilesView | SettingsView
+
+# The administration: the first four are an organization's, the rest the
+# server's.
+type Section = NoSection
+             | PeopleSection
+             | TeamsSection
+             | ChannelsSection
+             | BotsSection
+             | AccountsSection
+             | ServerBotsSection
+             | SettingsSection
 
 record Tab do
   # The organization the tab is in, by id; "" is the first one its person
@@ -44,6 +55,12 @@ record Tab do
   pending : [AttachmentId] = []
   # What the conversation's pane shows.
   view : View = ConversationView
+  # The section of the administration open in place of the conversation, and
+  # what its accounts are searched for.
+  section : Section = NoSection
+  sought : String = ""
+  # Whose profile an administrator is changing (`AccountDialog`).
+  account : UserId = "".as(UserId)
   # Whether the person is looking at it: the page shown and its window in
   # front. What arrives while they are not has not been read.
   attentive? : Bool = true

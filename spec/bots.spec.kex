@@ -88,20 +88,28 @@ describe("App.Live.Bots, an organization's") do
       let (_, bot) = createBot(world, world.ada, Tab {}, "acme-bot", "organization")
       Assert.equal(bot.ownerId, "")
       Assert.equal(bot.ownerOrganizationId, world.acme.organization)
-      let evesDialog = shown(world, world.eve, Tab { dialog: App.Live.Tab.BotsDialog })
-      Assert.falsy(evesDialog.split("<h2>Bots</h2>").drop(1).first.or("").contains?(">acme-bot"))
-      let adasDialog = shown(world, world.ada, Tab { dialog: App.Live.Tab.BotsDialog })
-      Assert.truthy(adasDialog.contains?("acme-bot"))
-      Assert.truthy(adasDialog.contains?("belongs to Acme Corp"))
+      let kept = "<strong>acme-bot</strong>"
+      let section = Tab { section: App.Live.Tab.BotsSection }
+      Assert.truthy(shown(world, world.ada, section).contains?(kept))
+      Assert.falsy(shown(world, world.eve, section).contains?(kept))
+      # The dialog is for one's own.
+      Assert.falsy(shown(world, world.ada, Tab { dialog: App.Live.Tab.BotsDialog }).contains?(kept))
       Assert.falsy(shown(world, world.mal, Tab {}).contains?("acme-bot"))
     end
   end
 
-  it("marks a person's own bots as theirs in the dialog") do
+  it("stays in the administration, with the new token, and with what went wrong") do
     with Harmat.Connection = fresh() do
       let world = populated()
-      createBot(world, world.bob, Tab {}, "deploy-bot", "me")
-      Assert.truthy(shown(world, world.bob, Tab { dialog: App.Live.Tab.BotsDialog }).contains?("<span class=\"hint\">yours</span>"))
+      let section = Tab { section: App.Live.Tab.BotsSection }
+      let (made, _) = createBot(world, world.ada, section, "acme-bot", "organization")
+      Assert.equal(made.section, App.Live.Tab.BotsSection)
+      Assert.equal(made.dialog, App.Live.Tab.NoDialog)
+      Assert.truthy(shown(world, world.ada, made).contains?(made.secret))
+      Assert.truthy(shown(world, world.ada, made).contains?("The token for acme-bot."))
+      let (unnamed, _) = stepped(world, world.ada, section, [("event", "bot-create"), ("name", "x"), ("owner", "organization")])
+      Assert.equal(unnamed.dialog, App.Live.Tab.NoDialog)
+      Assert.truthy(!unnamed.failure.empty?)
     end
   end
 end
@@ -183,7 +191,7 @@ describe("App.Live.Bots, removing one") do
       Assert.truthy(changed)
       Assert.truthy(removed.notice.contains?("acme-bot"))
       Assert.equal(App.Services.Bots.bearer(Just("Bearer ${made.secret}")), None)
-      Assert.falsy(shown(world, world.ada, Tab { dialog: App.Live.Tab.BotsDialog }).contains?(">acme-bot"))
+      Assert.falsy(shown(world, world.ada, Tab { section: App.Live.Tab.BotsSection }).contains?(">acme-bot"))
     end
   end
 
