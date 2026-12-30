@@ -1,0 +1,54 @@
+# The pages of the server's administration.
+module App.Views.Admin
+
+# What came of the last thing done: what was wrong, or a password or token
+# that is shown this once, and whose it is.
+record Outcome do
+  problem   : String = ""
+  notice    : String = ""
+  secret    : String = ""
+  secretFor : String = ""
+end
+
+record Person do
+  key            : String
+  caption        : String
+  mail           : String
+  # The organizations they are in, in words.
+  places         : String = ""
+  me?            : Bool = false
+  administrator? : Bool = false
+  # Whether the role is theirs to lose, and not one a team gives them.
+  removable?     : Bool = false
+  suspended?     : Bool = false
+end
+
+record Bot do
+  key        : String
+  caption    : String
+  # Whose it is: a person's or an organization's name.
+  owner      : String
+  places     : String = ""
+  suspended? : Bool = false
+end
+
+let frame       = Template.html(Kex.embed("layouts/admin.html.ket"))
+let peopleTable = Template.html(Kex.embed("admin/people.html.ket"))
+let settingsForm = Template.html(Kex.embed("admin/settings.html.ket"))
+let botsTable   = Template.html(Kex.embed("admin/bots.html.ket"))
+
+# The people on the server; `sought` is what the list was searched for.
+let people(who: String, sought: String, people: [Person], outcome: Outcome) -> String do
+  frame("People", who, outcome) { peopleTable(sought, people) }
+end
+
+# The settings of the server: whether anyone may register, and whether
+# anyone may create an organization.
+let settings(who: String, registration?: Bool, organizations?: Bool, outcome: Outcome) -> String do
+  frame("Settings", who, outcome) { settingsForm(registration?, organizations?) }
+end
+
+# The bots on the server.
+let bots(who: String, bots: [Bot], outcome: Outcome) -> String do
+  frame("Bots", who, outcome) { botsTable(bots) }
+end

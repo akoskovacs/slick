@@ -8,6 +8,7 @@ using Spec.Support, only: [populated]
 record BrowserFixture do
   base : String
   options : Shakespeare.Options
+  store : Harmat.Store.Store
 end
 
 let PASSWORD = "a long enough phrase"
@@ -27,8 +28,8 @@ foul withSlickServer(people?: Bool, work: BrowserFixture -> Any) -> Void do
     let hub = Process.spawn(Metro.Live.Hub.Hub {})
     let events = Process.spawn(App.Live.Events.Bus {})
     let statuses = Process.spawn(Presence {})
-    let probe = Config.Routes.routes(hub, events, statuses, [])
-    let site = Config.Routes.routes(hub, events, statuses, probe.rootSegments)
+    let probe = Config.Routes.connect(hub, events, statuses, [])
+    let site = Config.Routes.connect(hub, events, statuses, probe.rootSegments)
     let Ok(anyPort) = Net.Port.from(0)
     let endpoint = Net.Socket.TCP.Endpoint.loopback(anyPort)
     let Ok(server) = Net.HTTP.Server.start(endpoint, site.httpRouter)
@@ -40,7 +41,7 @@ foul withSlickServer(people?: Bool, work: BrowserFixture -> Any) -> Void do
     }
 
     let outcome = trying do
-      work(BrowserFixture { base: "http://127.0.0.1:${port}", options: options })
+      work(BrowserFixture { base: "http://127.0.0.1:${port}", options: options, store: store })
       Ok(())
     rescue |problem|
       Error("${problem}")
@@ -65,6 +66,31 @@ foul signIn(page: Shakespeare.Page, base: String, email: String) -> Void or! Str
   page.locator("input[name=password]").fill(PASSWORD).try
   page.locator("form.credentials button[type=submit]").click().try
   Shakespeare.expect(page.locator(".workspace")).toBeVisible()
+  Ok(())
+end
+
+# Makes somebody a server administrator, as `tey admin` does.
+foul makeAdministrator(fixture: BrowserFixture, email: String) -> Void do
+  with Harmat.Connection = fixture.store do
+    let Ok(Just((user, _))) = DB.Repositories.Users.credentials(email)
+    let Ok(_) = DB.Repositories.Grants.grant(App.Models.Grant.userOnServer(user.id, App.Models.Grant.Admin))
+    ()
+  end
+end
+
+# Opens /admin from the menu under one's name.
+foul openAdministration(page: Shakespeare.Page) -> Void or! String do
+  page.locator("#account summary").click().try
+  page.locator("#account a[href='/admin']").click().try
+  Shakespeare.expect(page.locator(".accounts")).toBeVisible()
+  Ok(())
+end
+
+# Finds one account in /admin, so that its buttons are the only ones.
+foul findAccount(page: Shakespeare.Page, email: String) -> Void or! String do
+  page.locator("input[name=q]").fill(email).try
+  page.locator(".admin-search button").click().try
+  Shakespeare.expect(page.locator(".account")).toHaveCount(1)
   Ok(())
 end
 
@@ -131,6 +157,27 @@ describe("Slick in a browser, signing in") do
     end
   end
 
+  it("makes somebody guessing passwords wait, and not the browser they are known on") do
+    withSlickServer(true) do |fixture|
+      Shakespeare.withPage(fixture.options) do |bob|
+        signIn(bob, fixture.base, "bob@example.com").try
+        bob.locator("#account summary").click().try
+        bob.locator("form[action='/signout'] button").click().try
+        Shakespeare.expect(bob.locator("form.credentials")).toBeVisible()
+
+        let guesser = bob.newPage().try
+        guesser.goto("${fixture.base}/signin").try
+        # All at once: the first five are tried, and the others told to wait.
+        let codes = guesser.evaluate("Promise.all([1, 2, 3, 4, 5, 6, 7].map(n => fetch('/signin', { method: 'POST', body: new URLSearchParams({ email: 'bob@example.com', password: 'guess ' + n }) }).then(answer => answer.status))).then(all => all.sort().join(' '))").try
+        assert("${codes}" == "422 422 422 422 422 429 429", "guesses were answered ${codes}")
+
+        signIn(bob, fixture.base, "bob@example.com").try
+        guesser.close
+        Ok(())
+      end
+    end
+  end
+
   it("signs out and requires signing in again") do
     withSlickServer(true) do |fixture|
       Shakespeare.withPage(fixture.options) do |page|
@@ -141,6 +188,19 @@ describe("Slick in a browser, signing in") do
         page.goto("${fixture.base}/").try
         Shakespeare.expect(page.locator("form.credentials")).toBeVisible()
         signIn(page, fixture.base, "bob@example.com")
+      end
+    end
+  end
+
+  it("signs out a tab left open when its session ends elsewhere") do
+    withSlickServer(true) do |fixture|
+      Shakespeare.withPage(fixture.options) do |page|
+        signIn(page, fixture.base, "bob@example.com").try
+        Shakespeare.expect(page.locator("#status[data-state=live]")).toHaveCount(1)
+        # What another tab of this browser would send.
+        page.evaluate("fetch('/signout', { method: 'POST' }).then(() => true)").try
+        Shakespeare.expect(page.locator(".welcome")).toContainText("You are signed out")
+        Ok(())
       end
     end
   end
@@ -354,20 +414,141 @@ describe("Slick in a browser, organizing") do
     end
   end
 
+  it("makes a link that somebody without an account joins by") do
+    withSlickServer(true) do |fixture|
+      Shakespeare.withPage(fixture.options) do |ada|
+        let zed = ada.newPage().try
+        signIn(ada, fixture.base, "ada@example.com").try
+        ada.locator(".rail button[title='Acme Corp']").click().try
+        ada.getByRole("button", "Manage people").click().try
+        ada.getByRole("button", "Create a link").click().try
+        Shakespeare.expect(ada.locator(".invitation textarea")).toBeVisible()
+        let message = ada.locator(".invitation textarea").value().try
+        let link = message.lines.find { |line| line.startsWith?("${fixture.base}/join/") }.or("")
+        assert(!link.empty?, "the message has the whole address: ${message}")
+        ada.getByRole("button", "Copy").click().try
+        Shakespeare.expect(ada.locator(".invitation [data-copy]")).toHaveText("Copied")
+
+        zed.goto(link).try
+        zed.locator("input[name=name]").fill("Zed").try
+        zed.locator("input[name=email]").fill("zed@example.com").try
+        zed.locator("input[name=password]").fill(PASSWORD).try
+        zed.locator("input[name=password_confirmation]").fill(PASSWORD).try
+        zed.locator("form.credentials button[type=submit]").click().try
+        Shakespeare.expect(zed.locator(".workspace[data-live-path='/acmecorp/channels/general']")).toHaveCount(1)
+        Shakespeare.expect(ada.locator(".manage-people .managed-people")).toContainText("Zed")
+        zed.close
+        Ok(())
+      end
+    end
+  end
+
   it("creates a team and adds somebody to it") do
     withSlickServer(true) do |fixture|
       Shakespeare.withPage(fixture.options) do |page|
-        signIn(page, fixture.base, "bob@example.com").try
+        signIn(page, fixture.base, "ada@example.com").try
+        page.locator(".rail button[title='Acme Corp']").click().try
         page.locator("button[title='New team']").click().try
         page.locator("#editor input[name=name]").fill("Design").try
         page.locator("#editor input[name=handle]").fill("design").try
         page.locator("#editor button[type=submit]").click().try
         Shakespeare.expect(page.locator(".team h2")).toHaveText("@design")
-        Shakespeare.expect(page.locator(".team .mates")).toContainText("Bob")
+        Shakespeare.expect(page.locator(".team .mates")).toContainText("Ada")
         page.locator(".team select[name=person]").select("Eve").try
         page.locator(".team .add-mate button[type=submit]").click().try
         Shakespeare.expect(page.locator(".team .mates button[title='Take Eve out of the team']")).toBeVisible()
         Shakespeare.expect(page.locator(".sidebar .entries button").withText("design")).toBeVisible()
+        Ok(())
+      end
+    end
+  end
+end
+
+describe("Slick in a browser, administering the server") do
+  it("suspends somebody, whose open tab is signed out at once") do
+    withSlickServer(true) do |fixture|
+      makeAdministrator(fixture, "ada@example.com")
+      Shakespeare.withPage(fixture.options) do |ada|
+        let bob = ada.newPage().try
+        signIn(bob, fixture.base, "bob@example.com").try
+        signIn(ada, fixture.base, "ada@example.com").try
+        openAdministration(ada).try
+        findAccount(ada, "bob@example.com").try
+        ada.locator("form[action$='/suspend'] button").click().try
+        Shakespeare.expect(ada.locator(".account").withText("bob@example.com")).toContainText("Suspended")
+        Shakespeare.expect(bob.locator(".welcome")).toContainText("You are signed out")
+        bob.close
+        Ok(())
+      end
+    end
+  end
+
+  it("resets a password, which its owner signs in with and changes") do
+    withSlickServer(true) do |fixture|
+      makeAdministrator(fixture, "ada@example.com")
+      Shakespeare.withPage(fixture.options) do |ada|
+        let bob = ada.newPage().try
+        signIn(bob, fixture.base, "bob@example.com").try
+        signIn(ada, fixture.base, "ada@example.com").try
+        openAdministration(ada).try
+        findAccount(ada, "bob@example.com").try
+        ada.getByRole("button", "Reset password").click().try
+        Shakespeare.expect(ada.locator(".secret")).toContainText("The new password of Bob")
+        let given = ada.locator(".secret code").text().try
+        Shakespeare.expect(bob.locator(".welcome")).toContainText("You are signed out")
+
+        bob.goto("${fixture.base}/signin").try
+        bob.locator("input[name=email]").fill("bob@example.com").try
+        bob.locator("input[name=password]").fill(given).try
+        bob.locator("form.credentials button[type=submit]").click().try
+        Shakespeare.expect(bob.locator(".workspace")).toBeVisible()
+
+        bob.locator("#account summary").click().try
+        bob.locator("#account a[href='/password']").click().try
+        bob.locator("input[name=current]").fill(given).try
+        bob.locator("input[name=password]").fill(PASSWORD).try
+        bob.locator("input[name=password_confirmation]").fill(PASSWORD).try
+        bob.locator("form.credentials button[type=submit]").click().try
+        Shakespeare.expect(bob.locator(".workspace")).toBeVisible()
+        bob.locator("#account summary").click().try
+        bob.locator("form[action='/signout'] button").click().try
+        Shakespeare.expect(bob.locator("form.credentials")).toBeVisible()
+        signIn(bob, fixture.base, "bob@example.com").try
+        bob.close
+        Ok(())
+      end
+    end
+  end
+
+  it("opens registration in Settings, and closes it again") do
+    withSlickServer(true) do |fixture|
+      makeAdministrator(fixture, "ada@example.com")
+      Shakespeare.withPage(fixture.options) do |ada|
+        let guest = ada.newPage().try
+        guest.goto("${fixture.base}/register").try
+        Shakespeare.expect(guest.locator("main")).toContainText("Registration is closed")
+
+        signIn(ada, fixture.base, "ada@example.com").try
+        openAdministration(ada).try
+        ada.locator(".admin-tabs a[href='/admin/settings']").click().try
+        ada.locator("input[name=registration][value=anyone]").click().try
+        ada.getByRole("button", "Save").click().try
+        Shakespeare.expect(ada.locator(".notice")).toHaveText("Saved.")
+        Shakespeare.expect(ada.locator("input[name=registration][value=anyone]:checked")).toHaveCount(1)
+        guest.goto("${fixture.base}/register").try
+        Shakespeare.expect(guest.locator("input[name=password_confirmation]")).toBeVisible()
+
+        # A fresh page, so that "Saved." can only be of the next change.
+        ada.locator(".admin-tabs a[href='/admin/settings']").click().try
+        Shakespeare.expect(ada.locator(".notice")).toHaveCount(0)
+        ada.locator("input[name=registration][value=restricted]").click().try
+        ada.getByRole("button", "Save").click().try
+        Shakespeare.expect(ada.locator(".notice")).toHaveText("Saved.")
+        Shakespeare.expect(ada.locator("input[name=registration][value=restricted]:checked")).toHaveCount(1)
+        guest.goto("${fixture.base}/signin").try
+        Shakespeare.expect(guest.locator("form.credentials")).toBeVisible()
+        Shakespeare.expect(guest.locator("a[href='/register']")).toHaveCount(0)
+        guest.close
         Ok(())
       end
     end

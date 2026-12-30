@@ -1,0 +1,62 @@
+# Slick
+#
+#   tey server      http://localhost:4000 — migrates first, then serves
+#   tey db:migrate  run the migrations this database has not run
+#   tey db:rollback undo the newest migration; `tey db:rollback 3` undoes three
+#   tey db:seed     migrate, then plant what a new database starts with
+#   tey admin <email>  make somebody a server administrator
+#   tey console     the application in Kex's REPL (config/console.init)
+#
+# METRO_ENV says where this is running, and PORT and HOST move the listener
+# (`Metro.Environment`); the environment and DATABASE_DSN choose the database
+# (config/database.kex).
+
+using App.Models.Grant, as: Grant
+
+foul plantSeeds -> [String] or! String = DB.Seeds.planted(Metro.Environment.current.try)
+
+# Migrates, then plants this environment's seeds (db/seeds.kex) and says what
+# they were.
+foul seed(store: Harmat.Store.Store) -> Void do
+  Metro.Application.run("Slick", ["migrate"], store) { Config.Routes.routes }
+  match plantSeeds do
+    Ok([])        => IO.printLine("Nothing to seed.")
+    Ok(lines)     => lines.each { |line| IO.printLine("seeded ${line}") }
+    Error(reason) => Metro.Application.stop(reason)
+  end
+end
+
+# Makes the account registered with an email a server administrator: how a
+# new server gets its first. They make the others, at /admin.
+foul makeAdministrator(email: String) -> Void do
+  match DB.Repositories.Users.credentials(App.Forms.Credentials.normalized(email)) do
+    Ok(Just((user, _))) => match DB.Repositories.Grants.grant(Grant.userOnServer(user.id, Grant.Admin)) do
+      Ok(_)         => IO.printLine("${user.email} is a server administrator.")
+      Error(reason) => Metro.Application.stop(reason)
+    end
+    Ok(None)            => Metro.Application.stop("There is no account with the email \"${email}\". Usage: tey admin <email>")
+    Error(reason)       => Metro.Application.stop(reason)
+  end
+end
+
+# Queries are logged as configured (config/logging.kex) everywhere: the
+# store is started inside, so what it runs in a transaction is logged too.
+main(args) do
+  with Harmat.Logger = Config.Logging.queries do
+    match Config.Database.open do
+      Error(reason) => Metro.Application.stop(reason)
+      Ok(store)     => do
+        with Harmat.Connection = store do
+          # Each request and live event, logged as configured.
+          with Metro.Logger = Config.Logging.requests do
+            match args.first do
+              Just("seed")  => seed(store)
+              Just("admin") => makeAdministrator(args.second.or(""))
+              _             => Metro.Application.run("Slick", args, store) { Config.Routes.routes }
+            end
+          end
+        end
+      end
+    end
+  end
+end

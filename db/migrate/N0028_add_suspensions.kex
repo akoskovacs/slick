@@ -1,0 +1,11 @@
+# When somebody was suspended, in milliseconds since 1970; 0 for never. An
+# account is suspended and not deleted: what it said stays, under its name,
+# and it can be let in again.
+module DB.Migrate.N0028AddSuspensions
+
+using Harmat.Migration, as: Migration
+using Harmat.Migration, only: [addColumn]
+
+let change = Migration.define :add_suspensions, follows: :create_invitations do
+  addColumn(:users) { |t| t.bigint(:suspended_at, default: 0) }
+end

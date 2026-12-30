@@ -1,0 +1,30 @@
+# What a server administrator has set.
+#
+#   DB.Repositories.Settings.find("registration")
+module DB.Repositories.Settings
+
+using Harmat.Database, as: Database
+
+# What a setting was set to, or `None` when nobody has.
+foul find(name: String) -> String? or! String do
+  return Database.select().from(DB.Schema.Settings.table)
+    .where(DB.Schema.Settings.name == name)
+    .first
+    .map { |row| row.into { |found| found.get("value") } }
+end
+
+# Sets it, in place of what it was.
+foul set(name: String, value: String) -> Integer or! String do
+  Database.transaction do
+    Database.delete(DB.Schema.Settings.table)
+      .where(DB.Schema.Settings.name == name)
+      .run
+      .try
+    Database.insert(DB.Schema.Settings.table)
+      .values({
+        name: name,
+        value: value
+      })
+      .run
+  end
+end

@@ -1,0 +1,34 @@
+# Joining an organization by the link its administrators sent around.
+module App.Services.Invitations
+
+using App.Models.Ids, only: [UserId]
+using App.Models.Organization, only: [Organization, OrganizationId]
+using App.Models.Invitation, only: [Invitation]
+using DB.Repositories.Invitations, as: Invitations
+using DB.Repositories.Memberships, as: Memberships
+using DB.Repositories.Organizations, as: Organizations
+
+# The organization a link leads into; `None` when there is no such link, or
+# it has expired.
+foul organizationFor(token: String) -> Organization? or! String do
+  let found = Invitations.find(token).try
+  match found.filter(&.current?(Metro.Clock.milliseconds)) do
+    Just(invitation) => Organizations.find(invitation.organizationId)
+    None             => Ok(None)
+  end
+end
+
+# An organization's link, while it works.
+foul currentFor(organizationId: OrganizationId) -> Invitation? do
+  match Invitations.findFor(organizationId) do
+    Ok(found) => found.filter(&.current?(Metro.Clock.milliseconds))
+    Error(_)  => None
+  end
+end
+
+# Puts a person in the organization; one who is in it already stays as they
+# are.
+foul join(organization: Organization, userId: UserId) -> Void or! String do
+  return Ok(()) if Memberships.member?(organization.id, userId)
+  Memberships.add(organization.id, userId).map { |_| () }
+end

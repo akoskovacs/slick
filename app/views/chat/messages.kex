@@ -196,13 +196,15 @@ private do
 
   # One slash command used, as its line in the conversation.
   usage : Room -> Invocation -> String
-  let usage(room, used) = usedPartial(Usage {
-    key: used.id.as(String),
-    who: shownAs(room.people, used.userId, "Someone"),
-    verb: used.command,
-    extra: used.arguments,
-    addressee: "@${shownAs(room.people, used.botId, "a bot")}",
-    stamp: clocked(used.invokedAt),
-    at: used.invokedAt
-  })
+  let usage(room, used) do
+    usedPartial(Usage {
+      key: used.id.as(String),
+      who: shownAs(room.people, used.userId, "Someone"),
+      verb: used.command,
+      extra: used.arguments,
+      addressee: "@${shownAs(room.people, used.botId, "a bot")}",
+      stamp: clocked(used.invokedAt),
+      at: used.invokedAt
+    })
+  end
 end

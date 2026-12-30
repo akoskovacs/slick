@@ -3,11 +3,10 @@
 module DB.Schema.Invocations
 
 using Harmat.Table, as: Table
-using Harmat.Table, only: [Definition]
 
 # Known while compiling: a query over this table is written then.
 compiled do
-  let definition = Table.define :invocations do |t|
+  let table = Table.define :invocations do |t|
     t.text(:id, primaryKey: true)
     t.text(:organization_id)
     t.text(:conversation_id)
@@ -19,9 +18,9 @@ compiled do
     t.bigint(:invoked_at)
   end
 
-  let id = definition.textColumn(:id)
-  let organizationId = definition.textColumn(:organization_id)
-  let conversationId = definition.textColumn(:conversation_id)
-  let botId = definition.textColumn(:bot_id)
-  let invokedAt = definition.wholeColumn(:invoked_at)
+  let id             = table.textColumn(:id)
+  let organizationId = table.textColumn(:organization_id)
+  let conversationId = table.textColumn(:conversation_id)
+  let botId          = table.textColumn(:bot_id)
+  let invokedAt      = table.wholeColumn(:invoked_at)
 end

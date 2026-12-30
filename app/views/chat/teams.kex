@@ -17,6 +17,8 @@ record Crew do
   synced? : Bool = false
   # Whether whoever is looking is in it.
   mine? : Bool = false
+  # Whether whoever is looking may change it.
+  manager? : Bool = false
 end
 
 # One line of a list in the team pane: a member, or a channel. `action` and
@@ -49,7 +51,7 @@ let pane(tab, user, sidebar) do
             action: "profile-open",
             subject: "user",
             badged: person.bot? then "BOT" else "",
-            removable?: !team.managed?
+            removable?: !team.managed? && sidebar.administrator
           })]
         end.or([])
       end
@@ -77,7 +79,8 @@ let pane(tab, user, sidebar) do
           description: team.description,
           tally: count == 1 then "1 member" else "${count} members",
           synced?: team.managed?,
-          mine?: team.includes?(user.id)
+          mine?: team.includes?(user.id),
+          manager?: sidebar.administrator
         },
         mates.join("\n"),
         rooms.join("\n"),

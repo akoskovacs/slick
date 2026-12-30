@@ -1,0 +1,316 @@
+using App.Models.Grant, as: Grant
+using App.Models.Ids, only: [UserId]
+using App.Models.User, as: User
+using App.Models.User, only: [User]
+using App.Services.Authentication, as: Authentication
+using App.Views.Admin, as: Admin
+using Metro.WebRequest, only: [WebRequest, build]
+using Net.HTTP.WebSocket, as: WebSocket
+using Net.HTTP.WebSocket, only: [CloseMessage, Connection, TextMessage]
+using Net, only: [Timeout]
+using Spec.Support, only: [World, fresh, populated, registered]
+
+# The administration of the server, over HTTP: Ada is its administrator.
+
+let HERE = [("Host", "slick.test"), ("Origin", "http://slick.test")]
+let PHRASE = "a long enough phrase"
+
+foul site -> Metro.Router.Router = Config.Routes.routes
+
+let text(response: WebRequest) -> String = response.payload.to(String).or("")
+let between(whole: String, before: String, after: String) -> String = whole.split(before).second.or("").split(after).first.or("")
+
+foul sessionOf(email: String) -> String = Authentication.signIn(email, PHRASE).or("")
+
+foul visit(session: String, address: String) -> WebRequest do
+  site.call(build("GET", address, [("Cookie", "slick_session=${session}")]))
+end
+
+foul act(session: String, address: String) -> WebRequest = submit(session, address, "")
+
+foul submit(session: String, address: String, form: String) -> WebRequest do
+  site.call(build("POST", address, HERE + [("Cookie", "slick_session=${session}")], form))
+end
+
+foul administered -> World do
+  let world = populated()
+  let Ok(_) = DB.Repositories.Grants.grant(Grant.userOnServer(world.ada.id, Grant.Admin))
+  world
+end
+
+describe("The administration") do
+  it("is there for a server administrator only") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      Assert.equal(visit("", "/admin").outgoing.get("Location"), Just("/signin"))
+      let bob = sessionOf("bob@example.com")
+      Assert.equal(visit(bob, "/admin").code, 404)
+      Assert.equal(act(bob, "/admin/accounts/${world.bob.id}/promote").code, 404)
+      Assert.falsy(world.bob.serverAdmin?)
+
+      let page = visit(sessionOf("ada@example.com"), "/admin")
+      Assert.equal(page.code, 200)
+      Assert.truthy(text(page).contains?("bob@example.com"))
+      Assert.truthy(text(page).contains?("Acme Corp, Other"))
+    end
+  end
+
+  it("finds people by name or email") do
+    with Harmat.Connection = fresh() do
+      administered
+      let found = text(visit(sessionOf("ada@example.com"), "/admin?q=BOB"))
+      Assert.truthy(found.contains?("bob@example.com"))
+      Assert.falsy(found.contains?("eve@example.com"))
+    end
+  end
+
+  it("suspends somebody, who is signed out and stays out until restored") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let ada = sessionOf("ada@example.com")
+      let bob = sessionOf("bob@example.com")
+      Assert.equal(visit(bob, "/").code, 200)
+
+      let suspended = act(ada, "/admin/accounts/${world.bob.id}/suspend")
+      Assert.equal(suspended.outgoing.get("Location"), Just("/admin#${world.bob.id}"))
+      Assert.equal(visit(bob, "/").outgoing.get("Location"), Just("/signin"))
+      Assert.equal(Authentication.signIn("bob@example.com", PHRASE), Error([Authentication.SUSPENDED]))
+      Assert.equal(Authentication.signIn("bob@example.com", "not this one"), Error([Authentication.REFUSED]))
+
+      act(ada, "/admin/accounts/${world.bob.id}/restore")
+      Assert.equal(visit(sessionOf("bob@example.com"), "/").code, 200)
+    end
+  end
+
+  it("keeps a suspended person's bots out with them") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let ada = sessionOf("ada@example.com")
+      let Ok((_, token)) = world.bob.buildBot("".as(App.Models.Organization.OrganizationId), "helper")
+      let known? = { App.Services.Bots.bearer(Just("Bearer ${token}")).set? }
+      Assert.truthy(known?())
+      act(ada, "/admin/accounts/${world.bob.id}/suspend")
+      Assert.falsy(known?())
+      act(ada, "/admin/accounts/${world.bob.id}/restore")
+      Assert.truthy(known?())
+    end
+  end
+
+  it("is never shown inside another site, and runs no script but its own") do
+    with Harmat.Connection = fresh() do
+      administered
+      let page = visit(sessionOf("ada@example.com"), "/admin")
+      Assert.truthy(page.outgoing.get("Content-Security-Policy").or("").contains?("script-src 'self'"))
+      Assert.equal(page.outgoing.get("X-Frame-Options"), Just("DENY"))
+      Assert.equal(page.outgoing.get("Referrer-Policy"), Just("same-origin"))
+    end
+  end
+
+  it("shows names as text, whatever is in them") do
+    let evil = "<script>alert(1)</script>\"'><img src=x>"
+    let person = Admin.Person { key: "u1", caption: evil, mail: evil, places: evil }
+    let bot = Admin.Bot { key: "b1", caption: evil, owner: evil, places: evil }
+    let pages = [
+      Admin.people(evil, evil, [person], Admin.Outcome { problem: evil, secret: evil, secretFor: evil }),
+      Admin.bots(evil, [bot], Admin.Outcome { notice: evil }),
+      App.Views.Auth.join("/join/x", evil, evil, [evil])
+    ].join("")
+    Assert.falsy(pages.contains?("<script>"))
+    Assert.falsy(pages.contains?("<img"))
+  end
+
+  it("gives somebody a new password, shown once") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let bob = sessionOf("bob@example.com")
+      let reset = act(sessionOf("ada@example.com"), "/admin/accounts/${world.bob.id}/password")
+      let password = between(text(reset), "<code>", "</code>")
+      Assert.equal(password.count, 16)
+      Assert.truthy(visit(bob, "/").outgoing.get("Location").set?)
+      Assert.truthy(Authentication.signIn("bob@example.com", PHRASE).error?)
+      Assert.truthy(Authentication.signIn("bob@example.com", password).ok?)
+    end
+  end
+
+  it("makes administrators and takes it back, but never from oneself") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let ada = sessionOf("ada@example.com")
+      act(ada, "/admin/accounts/${world.bob.id}/promote")
+      Assert.truthy(world.bob.serverAdmin?)
+      act(ada, "/admin/accounts/${world.bob.id}/demote")
+      Assert.falsy(world.bob.serverAdmin?)
+
+      Assert.equal(act(ada, "/admin/accounts/${world.ada.id}/demote").code, 422)
+      Assert.equal(act(ada, "/admin/accounts/${world.ada.id}/suspend").code, 422)
+      Assert.truthy(world.ada.serverAdmin?)
+      Assert.equal(visit(ada, "/admin").code, 200)
+    end
+  end
+
+  it("takes the first account from anyone, and the next by invitation only") do
+    with Harmat.Connection = fresh() do
+      let form = { |name: String| "name=${name}&email=${name}%40example.com&password=correct+horse&password_confirmation=correct+horse" }
+      Assert.equal(visit("", "/register").code, 200)
+      Assert.equal(submit("", "/register", form("ada")).code, 303)
+      Assert.equal(visit("", "/register").code, 403)
+      Assert.equal(submit("", "/register", form("zed")).code, 403)
+    end
+  end
+
+  it("leaves registration to invitations, or opens it to anyone") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let ada = sessionOf("ada@example.com")
+      let form = "name=Zed&email=zed%40example.com&password=correct+horse&password_confirmation=correct+horse"
+      let anyone = "registration=anyone&organizations=restricted"
+      Assert.equal(submit(sessionOf("bob@example.com"), "/admin/settings", anyone).code, 404)
+      Assert.equal(visit("", "/register").code, 403)
+      Assert.equal(submit("", "/register", form).code, 403)
+      Assert.falsy(text(visit("", "/signin")).contains?("/register"))
+      Assert.equal(DB.Repositories.Users.credentials("zed@example.com"), Ok(None))
+
+      # A link still lets its holder in.
+      let Ok(_) = DB.Repositories.Invitations.create(world.acme.organization, world.ada.id)
+      let Just(invitation) = App.Services.Invitations.currentFor(world.acme.organization)
+      Assert.equal(submit("", "/join/${invitation.token}", form).code, 303)
+
+      Assert.equal(submit(ada, "/admin/settings", "registration=anyone&organizations=perhaps").code, 422)
+      Assert.equal(visit("", "/register").code, 403)
+      Assert.equal(submit(ada, "/admin/settings", anyone).code, 200)
+      Assert.equal(visit("", "/register").code, 200)
+      Assert.truthy(text(visit("", "/signin")).contains?("/register"))
+      submit(ada, "/admin/settings", "registration=restricted&organizations=anyone")
+      Assert.equal(visit("", "/register").code, 403)
+      Assert.truthy(world.bob.canCreateOrganization?)
+    end
+  end
+
+  it("suspends a bot, renews its token and deletes it") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let ada = sessionOf("ada@example.com")
+      let Ok((bot, token)) = world.bob.buildBot("".as(App.Models.Organization.OrganizationId), "helper")
+      let known? = { |spoken: String| App.Services.Bots.bearer(Just("Bearer ${spoken}")).set? }
+      Assert.truthy(text(visit(ada, "/admin/bots")).contains?("Belongs to Bob"))
+
+      act(ada, "/admin/accounts/${bot.id}/suspend")
+      Assert.falsy(known?(token))
+      act(ada, "/admin/accounts/${bot.id}/restore")
+      Assert.truthy(known?(token))
+
+      let renewed = between(text(act(ada, "/admin/bots/${bot.id}/token")), "<code>", "</code>")
+      Assert.falsy(known?(token))
+      Assert.truthy(known?(renewed))
+      # A person is not a bot to delete.
+      Assert.equal(act(ada, "/admin/bots/${world.bob.id}/remove").code, 422)
+
+      act(ada, "/admin/bots/${bot.id}/remove")
+      Assert.falsy(known?(renewed))
+      Assert.falsy(text(visit(ada, "/admin/bots")).contains?("helper"))
+    end
+  end
+end
+
+describe("Changing one's own password") do
+  it("asks for the one before, and signs out everywhere else") do
+    with Harmat.Connection = fresh() do
+      populated()
+      let here = sessionOf("bob@example.com")
+      let elsewhere = sessionOf("bob@example.com")
+      let form = { |current: String, again: String| "current=${current}&password=another+long+one&password_confirmation=${again}" }
+      Assert.equal(visit("", "/password").outgoing.get("Location"), Just("/signin"))
+      Assert.equal(visit(here, "/password").code, 200)
+      Assert.equal(submit(here, "/password", form("not+this", "another+long+one")).code, 422)
+      Assert.equal(submit(here, "/password", form("a+long+enough+phrase", "a+different+one")).code, 422)
+      Assert.truthy(Authentication.signIn("bob@example.com", PHRASE).ok?)
+
+      Assert.equal(submit(here, "/password", form("a+long+enough+phrase", "another+long+one")).code, 303)
+      Assert.equal(visit(here, "/").code, 200)
+      Assert.equal(visit(elsewhere, "/").outgoing.get("Location"), Just("/signin"))
+      Assert.truthy(Authentication.signIn("bob@example.com", PHRASE).error?)
+      Assert.truthy(Authentication.signIn("bob@example.com", "another long one").ok?)
+    end
+  end
+end
+
+# What `tey admin` prints when run with this email, on this database.
+foul runAdmin(dsn: String, email: String) -> String do
+  let ran = System.run("sh", ["-c", `DATABASE_DSN="$1" tey admin "$2" 2>&1 < /dev/null`, "admin", dsn, email], 90.second)
+  match ran do
+    Ok(result) => result.stdout
+    Error(why) => why
+  end
+end
+
+describe("tey admin") do
+  it("makes a registered account a server administrator, and nobody else") do
+    let scratch = FS.Directory.createTemporary("slick-admin").or("")
+    assert(scratch != "", "test database directory should be created")
+    let dsn = Config.Database.sqlite(FS.Path.join(scratch, "slick.sqlite3"))
+    let Ok(store) = Config.Database.openAt(dsn)
+    let Ok(_) = store.migrate
+    with Harmat.Connection = store do
+      let bob = registered("Bob", "bob@example.com")
+      let missing = runAdmin(dsn, "zed@example.com")
+      Assert.truthy(missing.contains?("There is no account with the email \"zed@example.com\""))
+      Assert.equal(User.serverAdmins, Ok([]))
+
+      let made = runAdmin(dsn, "Bob@Example.com")
+      assert(made.contains?("bob@example.com is a server administrator."), made)
+      Assert.equal(User.serverAdmins, Ok([bob.id]))
+    end
+    FS.Directory.deleteAll(scratch)
+  end
+end
+
+# Whether the server ends a connection within a few seconds, whatever it
+# says before that.
+foul closes?(socket: Connection) -> Bool do
+  match socket.receiveMessage(Just(5.second)) do
+    Ok(CloseMessage(_, _)) => true
+    Ok(_)                  => closes?(socket)
+    Error(problem)         => problem.kind != Timeout
+  end
+end
+
+describe("A bot that is connected") do
+  it("is cut off when it is suspended, given a new token or deleted, or its owner is suspended") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let ada = sessionOf("ada@example.com")
+      let events = Process.spawn(App.Live.Events.Bus {})
+      let slick = Config.Routes.connect(Process.spawn(Metro.Live.Hub.Hub {}), events, world.statuses, [])
+      let Ok(anyPort) = Net.Port.from(0)
+      let Ok(server) = Net.HTTP.Server.start(Net.Socket.TCP.Endpoint.loopback(anyPort), slick.httpRouter)
+      let port = Net.HTTP.Server.localAddress(server).port.value
+      let send = { |address: String| slick.call(build("POST", address, HERE + [("Cookie", "slick_session=${ada}")], "")).code }
+      let none = "".as(App.Models.Organization.OrganizationId)
+      let bots = ["suspended", "renewed", "deleted", "rotated", "last"].map do |name|
+        let Ok((bot, token)) = world.bob.buildBot(none, name)
+        let Ok(socket) = WebSocket.connect("ws://127.0.0.1:${port}/api/events?token=${token}")
+        # Told where it stands, so it has its seat.
+        let Ok(TextMessage(_)) = socket.receiveMessage(Just(5.second))
+        (bot, socket)
+      end
+      let [(suspended, first), (renewed, second), (deleted, third), (rotated, fourth), (_, fifth)] = bots
+
+      Assert.equal(send("/admin/accounts/${suspended.id}/suspend"), 303)
+      Assert.truthy(closes?(first))
+      Assert.equal(send("/admin/bots/${renewed.id}/token"), 200)
+      Assert.truthy(closes?(second))
+      Assert.equal(send("/admin/bots/${deleted.id}/remove"), 303)
+      Assert.truthy(closes?(third))
+
+      # From the chat, by its owner.
+      let fields = [("event", Just("bot-rotate")), ("id", Just(rotated.id.as(String)))]
+      App.Live.Chat.handled(Config.Live.routes([]), events, world.statuses, world.bob, world.acme, fields)
+      Assert.truthy(closes?(fourth))
+
+      Assert.falsy(fifth.closed?)
+      Assert.equal(send("/admin/accounts/${world.bob.id}/suspend"), 303)
+      Assert.truthy(closes?(fifth))
+      let Ok(_) = Net.HTTP.Server.stop(server)
+    end
+  end
+end

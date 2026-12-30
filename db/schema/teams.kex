@@ -3,11 +3,10 @@
 module DB.Schema.Teams
 
 using Harmat.Table, as: Table
-using Harmat.Table, only: [Definition]
 
 # Known while compiling: a query over this table is written then.
 compiled do
-  let definition = Table.define :teams do |t|
+  let table = Table.define :teams do |t|
     t.text(:id, primaryKey: true)
     t.text(:organization_id)
     t.text(:handle)
@@ -18,8 +17,8 @@ compiled do
     t.bigint(:created_at)
   end
 
-  let id = definition.textColumn(:id)
-  let organizationId = definition.textColumn(:organization_id)
-  let handle = definition.textColumn(:handle)
-  let externalId = definition.textColumn(:external_id)
+  let id             = table.textColumn(:id)
+  let organizationId = table.textColumn(:organization_id)
+  let handle         = table.textColumn(:handle)
+  let externalId     = table.textColumn(:external_id)
 end

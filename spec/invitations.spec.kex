@@ -1,0 +1,135 @@
+using App.Live.Tab, only: [Tab, PeopleDialog]
+using Harmat.Database, as: Database
+using Metro.WebRequest, only: [WebRequest, build]
+using Spec.Support, only: [World, createLink, fresh, populated, registered, shown, stepped]
+
+# The link into an organization: made in a tab, used over HTTP.
+
+let HERE = [("Host", "slick.test"), ("Origin", "http://slick.test")]
+let ZED = "name=Zed&email=zed%40example.com&password=correct+horse&password_confirmation=correct+horse"
+
+foul site -> Metro.Router.Router = Config.Routes.routes
+
+let text(response: WebRequest) -> String = response.payload.to(String).or("")
+let cookie(response: WebRequest) -> String = response.outgoing.get("Set-Cookie").or("").split(";").first.or("")
+
+foul member?(world: World, email: String) -> Bool do
+  let Ok(Just((person, _))) = DB.Repositories.Users.credentials(email)
+  DB.Repositories.Memberships.member?(world.acme.organization, person.id)
+end
+
+describe("An invitation's link") do
+  it("lets somebody without an account make one and join, and lands in #general") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let link = createLink(world)
+      Assert.truthy(link.startsWith?("/join/"))
+      let page = site.call(build("GET", link))
+      Assert.equal(page.code, 200)
+      Assert.truthy(text(page).contains?("Join Acme Corp"))
+
+      let short = site.call(build("POST", link, HERE, "name=Zed&email=zed%40example.com&password=short"))
+      Assert.equal(short.code, 422)
+      Assert.truthy(text(short).contains?("action=\"${link}\""))
+
+      let joined = site.call(build("POST", link, HERE, ZED))
+      Assert.equal(joined.code, 303)
+      Assert.equal(joined.outgoing.get("Location"), Just("/acmecorp/channels/general"))
+      Assert.truthy(member?(world, "zed@example.com"))
+      let chat = site.call(build("GET", "/acmecorp/channels/general", [("Cookie", cookie(joined))]))
+      Assert.truthy(text(chat).contains?("# general"))
+    end
+  end
+
+  it("lets somebody with an account sign in and join") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      registered("Zed", "zed@example.com")
+      let signin = "${createLink(world)}/signin"
+      Assert.truthy(text(site.call(build("GET", signin))).contains?("Sign in to join Acme Corp"))
+      let wrong = site.call(build("POST", signin, HERE, "email=zed%40example.com&password=not+this+one"))
+      Assert.equal(wrong.code, 422)
+      Assert.falsy(member?(world, "zed@example.com"))
+      let joined = site.call(build("POST", signin, HERE, "email=zed%40example.com&password=a+long+enough+phrase"))
+      Assert.equal(joined.code, 303)
+      Assert.truthy(member?(world, "zed@example.com"))
+    end
+  end
+
+  it("asks somebody signed in first, and leaves a member as they are") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let link = createLink(world)
+      let token = App.Services.Authentication.signIn("mal@example.com", "a long enough phrase").try
+      let asMal = [("Cookie", "slick_session=${token}")]
+      Assert.truthy(text(site.call(build("GET", link, asMal))).contains?("signed in as"))
+      Assert.falsy(member?(world, "mal@example.com"))
+      Assert.equal(site.call(build("POST", link, HERE + asMal, "")).code, 303)
+      Assert.truthy(member?(world, "mal@example.com"))
+
+      let admin = App.Services.Authentication.signIn("ada@example.com", "a long enough phrase").try
+      Assert.equal(site.call(build("POST", link, HERE + [("Cookie", "slick_session=${admin}")], "")).code, 303)
+      Assert.truthy(world.ada.canManage?(world.acme.organization))
+    end
+  end
+
+  it("joins nobody from another site's page") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let elsewhere = [("Host", "slick.test"), ("Origin", "http://evil.example")]
+      Assert.equal(site.call(build("POST", createLink(world), elsewhere, ZED)).code, 403)
+    end
+  end
+
+  it("stops working when it is replaced, turned off or expired, and makes no account then") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let first = createLink(world)
+      let second = createLink(world)
+      Assert.truthy(first != second)
+      Assert.equal(site.call(build("GET", first)).code, 404)
+      Assert.equal(site.call(build("GET", second)).code, 200)
+
+      Database.update(DB.Schema.Invitations.table).set({expires_at: 1}).run.try
+      Assert.equal(site.call(build("GET", second)).code, 404)
+      Assert.equal(site.call(build("POST", second, HERE, ZED)).code, 404)
+      Assert.equal(DB.Repositories.Users.credentials("zed@example.com"), Ok(None))
+
+      let third = createLink(world)
+      stepped(world, world.ada, world.acme, [("event", "invite-link-revoke")])
+      Assert.equal(site.call(build("GET", third)).code, 404)
+      Assert.equal(site.call(build("GET", "/join/nonsense")).code, 404)
+    end
+  end
+
+  it("is made, seen and turned off only by an administrator") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let link = createLink(world)
+      let managing = Tab { ...world.acme, dialog: PeopleDialog }
+      Assert.falsy(shown(world, world.bob, managing).contains?(link))
+      let (refused, changed) = stepped(world, world.bob, managing, [("event", "invite-link-create")])
+      Assert.falsy(changed)
+      Assert.truthy(refused.dialogProblem.contains?("Only an administrator"))
+      stepped(world, world.bob, managing, [("event", "invite-link-revoke")])
+      Assert.equal(site.call(build("GET", link)).code, 200)
+    end
+  end
+
+  it("is turned off with somebody's removal, and their own bots go with them") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let link = createLink(world)
+      let Ok((bot, token)) = world.bob.buildBot("".as(App.Models.Organization.OrganizationId), "helper")
+      let Ok(_) = DB.Repositories.Memberships.add(world.acme.organization, bot.id)
+      let channels = { site.call(build("GET", "/api/acmecorp/channels", [("Authorization", "Bearer ${token}")])).code }
+      Assert.equal(channels(), 200)
+
+      let managing = Tab { ...world.acme, dialog: PeopleDialog }
+      let (after, _) = stepped(world, world.ada, managing, [("event", "member-remove"), ("user", world.bob.id.as(String))])
+      Assert.truthy(after.notice.contains?("link is turned off too"))
+      Assert.falsy(channels() == 200)
+      Assert.equal(site.call(build("GET", link)).code, 404)
+    end
+  end
+end

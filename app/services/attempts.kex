@@ -1,0 +1,62 @@
+# How often a password may be tried. A few wrong ones cost nothing; after
+# them each has to wait longer than the one before, up to a minute. Nothing
+# is locked: an account opens to its password as soon as the wait is over.
+#
+# It is kept in memory, by a process of its own, and starts over with the
+# server.
+module App.Services.Attempts
+
+# The wrong passwords in a row against one thing.
+record Streak do
+  count : Integer = 0
+  last : Integer = 0
+  # When the next one may be tried, in seconds since 1970.
+  opensAt : Integer = 0
+end
+
+record Attempts do
+  streaks : {String: Streak} = {}
+end
+
+# How many may be wrong before the next has to wait.
+let FREE = 5
+
+# The longest wait, in seconds.
+let LONGEST = 60
+
+# After how many seconds without one the wrong ones are forgotten.
+let FORGOTTEN = 900
+
+serving Attempts do
+  # Asks to try a password against `key` at `now`: 0 when it may be tried, or
+  # the seconds to wait. One that may is counted as wrong right here, until
+  # `succeeded` says otherwise, so that many at once are not all let through.
+  slot begin(key: String, now: Integer) -> Integer do
+    let recent = @streaks.filter { |_, streak| now - streak.last < FORGOTTEN }
+    let streak = recent.get(key).or(Streak {})
+    if streak.opensAt > now
+      new.streaks = recent
+      streak.opensAt - now
+    else
+      let count = streak.count + 1
+      new.streaks = recent.put(key, Streak { count: count, last: now, opensAt: now + pause(count) })
+      0
+    end
+  end
+
+  # Forgets the wrong ones: the password was right.
+  async slot succeeded(key: String) do
+    new.streaks = @streaks.delete(key)
+  end
+end
+
+# How long to wait after so many wrong ones.
+let pause(count: Integer) -> Integer do
+  return 0 if count < FREE
+
+  PAUSES.at(count - FREE).or(LONGEST)
+end
+
+private do
+  let PAUSES = [2, 4, 8, 16, 32]
+end

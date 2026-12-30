@@ -5,6 +5,7 @@ module Config.RoutePaths
 
 using Metro.Router, as: Router
 
+let invitation = Router.routePath("/join/:token")
 let channel = Router.routePath("/:organization/channels/:name")
 let direct = Router.routePath("/:organization/dm/:person")
 let group = Router.routePath("/:organization/groups/:group")

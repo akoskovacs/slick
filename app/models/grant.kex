@@ -39,63 +39,75 @@ end
 
 # Grants a user access to an organization.
 userOnOrganization : UserId -> OrganizationId -> GrantRole -> Grant
-let userOnOrganization(userId, organizationId, role) = Grant {
-  subjectType: UserSubject,
-  subjectId: userId.as(GrantSubjectId),
-  resourceType: OrganizationResource,
-  resourceId: organizationId.as(GrantResourceId),
-  role: role
-}
+let userOnOrganization(userId, organizationId, role) do
+  Grant {
+    subjectType: UserSubject,
+    subjectId: userId.as(GrantSubjectId),
+    resourceType: OrganizationResource,
+    resourceId: organizationId.as(GrantResourceId),
+    role: role
+  }
+end
 
 # Grants a user access to a conversation.
 userOnConversation : UserId -> ConversationId -> GrantRole -> Grant
-let userOnConversation(userId, conversationId, role) = Grant {
-  subjectType: UserSubject,
-  subjectId: userId.as(GrantSubjectId),
-  resourceType: ConversationResource,
-  resourceId: conversationId.as(GrantResourceId),
-  role: role
-}
+let userOnConversation(userId, conversationId, role) do
+  Grant {
+    subjectType: UserSubject,
+    subjectId: userId.as(GrantSubjectId),
+    resourceType: ConversationResource,
+    resourceId: conversationId.as(GrantResourceId),
+    role: role
+  }
+end
 
 # Grants a user access to a team.
 userOnTeam : UserId -> TeamId -> GrantRole -> Grant
-let userOnTeam(userId, teamId, role) = Grant {
-  subjectType: UserSubject,
-  subjectId: userId.as(GrantSubjectId),
-  resourceType: TeamResource,
-  resourceId: teamId.as(GrantResourceId),
-  role: role
-}
+let userOnTeam(userId, teamId, role) do
+  Grant {
+    subjectType: UserSubject,
+    subjectId: userId.as(GrantSubjectId),
+    resourceType: TeamResource,
+    resourceId: teamId.as(GrantResourceId),
+    role: role
+  }
+end
 
 # Lets a team administer a conversation.
 teamOnConversation : TeamId -> ConversationId -> GrantRole -> Grant
-let teamOnConversation(teamId, conversationId, role) = Grant {
-  subjectType: TeamSubject,
-  subjectId: teamId.as(GrantSubjectId),
-  resourceType: ConversationResource,
-  resourceId: conversationId.as(GrantResourceId),
-  role: role
-}
+let teamOnConversation(teamId, conversationId, role) do
+  Grant {
+    subjectType: TeamSubject,
+    subjectId: teamId.as(GrantSubjectId),
+    resourceType: ConversationResource,
+    resourceId: conversationId.as(GrantResourceId),
+    role: role
+  }
+end
 
 # Grants the server-wide role to a user.
 userOnServer : UserId -> GrantRole -> Grant
-let userOnServer(userId, role) = Grant {
-  subjectType: UserSubject,
-  subjectId: userId.as(GrantSubjectId),
-  resourceType: ServerResource,
-  resourceId: "".as(GrantResourceId),
-  role: role
-}
+let userOnServer(userId, role) do
+  Grant {
+    subjectType: UserSubject,
+    subjectId: userId.as(GrantSubjectId),
+    resourceType: ServerResource,
+    resourceId: "".as(GrantResourceId),
+    role: role
+  }
+end
 
 # Grants a server-wide role to a team.
 teamOnServer : TeamId -> GrantRole -> Grant
-let teamOnServer(teamId, role) = Grant {
-  subjectType: TeamSubject,
-  subjectId: teamId.as(GrantSubjectId),
-  resourceType: ServerResource,
-  resourceId: "".as(GrantResourceId),
-  role: role
-}
+let teamOnServer(teamId, role) do
+  Grant {
+    subjectType: TeamSubject,
+    subjectId: teamId.as(GrantSubjectId),
+    resourceType: ServerResource,
+    resourceId: "".as(GrantResourceId),
+    role: role
+  }
+end
 
 # The stable id for one subject's grant over one resource.
 idFor : GrantSubjectType -> GrantSubjectId -> GrantResourceType -> GrantResourceId -> GrantId

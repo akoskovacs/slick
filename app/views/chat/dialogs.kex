@@ -14,6 +14,7 @@ using App.Models.User, only: [User]
 using App.Models.User, as: User
 using App.Models.Emoji, as: Emoji
 using App.Views.Chat.Page, only: [Sidebar]
+using App.Views.Chat.Names, only: [dated]
 
 # One of my bots, in the bots dialog.
 record Robot do
@@ -82,6 +83,7 @@ let moodPartial = Template.html(Kex.embed("_mood.html.ket"))
 let detailsPartial = Template.html(Kex.embed("_details.html.ket"))
 let detailPartial = Template.html(Kex.embed("_detail.html.ket"))
 let managePeoplePartial = Template.html(Kex.embed("_manage_people.html.ket"))
+let invitationPartial = Template.html(Kex.embed("_invitation.html.ket"))
 let colleaguePartial = Template.html(Kex.embed("_colleague.html.ket"))
 
 # The dialog a tab has open, if any.
@@ -285,30 +287,55 @@ private do
       .join("\n")
     let empty = rows.empty? then "<li class='empty'>No other people in this organization yet.</li>" else rows
     let counted = others.count == 1 then "1 other person" else "${others.count} other people"
-    return managePeoplePartial(sidebar.organization.name, empty, counted, tab.dialogProblem)
+    return managePeoplePartial(sidebar.organization.name, empty, counted, tab.dialogProblem, invitation(sidebar))
   end
   let shown(_, tab, sidebar, me, conversation) = ""
 
+  # The link into the organization, in a message ready to be sent. The page
+  # puts its own address before the path (`Invitation`, in app.js).
+  let invitation(sidebar: Sidebar) -> String do
+    let name = sidebar.organization.name
+    match sidebar.invitation do
+      None => invitationPartial(name, "", "")
+      Just(open) => do
+        let path = Config.RoutePaths.invitation.filled({"token": open.token})
+        let message = [
+          "You are invited to ${name} on Slick.",
+          "",
+          "Open this link to make an account and join:",
+          path,
+          "",
+          "It works until ${dated(open.expiresAt)} UTC."
+        ].join("\n")
+        invitationPartial(name, path, message)
+      end
+    end
+  end
+
   # People to pick, as checkboxes.
   picks : [User] -> String
-  let picks(people) = people
-    .map do |person|
-      pickPartial(Pick {
-        key: person.id.as(String),
-        caption: person.shown,
-        badged: person.bot? then "BOT" else ""
-      })
-    end
-    .join("\n")
+  let picks(people) do
+    people
+      .map do |person|
+        pickPartial(Pick {
+          key: person.id.as(String),
+          caption: person.shown,
+          badged: person.bot? then "BOT" else ""
+        })
+      end
+      .join("\n")
+  end
 
   # A ready-made status, set with one click. Both are this program's own
   # constants, not anything typed.
   preset : String -> String -> String
-  let preset(glyph, words) = [
-    "<button type=\"button\" data-event=\"status-set\"",
-    " data-emoji=\"${glyph}\" data-text=\"${words}\">",
-    "${glyph} ${words}</button>"
-  ].join("")
+  let preset(glyph, words) do
+    [
+      "<button type=\"button\" data-event=\"status-set\"",
+      " data-emoji=\"${glyph}\" data-text=\"${words}\">",
+      "${glyph} ${words}</button>"
+    ].join("")
+  end
 
   choice : String -> Bool -> String
   let choice("", chosen?) = "<option value=\"\">No emoji</option>"

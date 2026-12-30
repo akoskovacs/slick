@@ -248,16 +248,20 @@ foul on(_, event) = unchanged(event.tab)
 private do
   # A tab showing a conversation, and nothing else.
   at : OrganizationId -> ConversationId -> Tab
-  let at(organization, conversation) = Tab {
-    organization: organization,
-    conversation: conversation
-  }
+  let at(organization, conversation) do
+    Tab {
+      organization: organization,
+      conversation: conversation
+    }
+  end
 
   # The channel's settings, still open, saying what was wrong.
   inSettings : Tab -> String -> Tab
-  let inSettings(tab, failure) = Tab {
-    ...tab.closed,
-    view: App.Live.Tab.SettingsView,
-    failure: failure
-  }
+  let inSettings(tab, failure) do
+    Tab {
+      ...tab.closed,
+      view: App.Live.Tab.SettingsView,
+      failure: failure
+    }
+  end
 end

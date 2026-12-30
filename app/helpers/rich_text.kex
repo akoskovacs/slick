@@ -215,13 +215,17 @@ private do
   rendered : ContentBlock -> String -> Integer -> Html.Node
   let rendered(Paragraph(lines), key, index) = Html.p({}) do ...broken(lines) end
   let rendered(Heading(text), key, index) = Html.h3({}) do ...inline(text) end
-  let rendered(Bullets(items), key, index) = Html.ul({}) do
-    ...(items.map { |item| Html.li({}) do ...inline(item) end })
+  let rendered(Bullets(items), key, index) do
+    Html.ul({}) do
+      ...(items.map { |item| Html.li({}) do ...inline(item) end })
+    end
   end
   let rendered(Quote(lines), key, index) = Html.blockquote({}) do ...broken(lines) end
-  let rendered(Listing(text), key, index) = Html.pre({}) do
-    Html.code({}) do
-      Html.text(text)
+  let rendered(Listing(text), key, index) do
+    Html.pre({}) do
+      Html.code({}) do
+        Html.text(text)
+      end
     end
   end
   let rendered(Divider, key, index) = Html.hr({})
@@ -335,14 +339,18 @@ private do
 
   # One field of a form with several, under its label.
   input : Field -> Integer -> Html.Node
-  let input(Asked(label), position) = Html.label({"class": "field"}) do
-    Html.span({}) do ...inline(label) end
-    Html.input({"name": "f${position}", "maxlength": "${LONGEST_ANSWER}", "autocomplete": "off"})
+  let input(Asked(label), position) do
+    Html.label({"class": "field"}) do
+      Html.span({}) do ...inline(label) end
+      Html.input({"name": "f${position}", "maxlength": "${LONGEST_ANSWER}", "autocomplete": "off"})
+    end
   end
-  let input(Choice(label, options), position) = Html.label({"class": "field"}) do
-    Html.span({}) do ...inline(label) end
-    Html.select({"name": "f${position}"}) do
-      ...(options.map { |option| Html.option({}) do Html.text(option) end })
+  let input(Choice(label, options), position) do
+    Html.label({"class": "field"}) do
+      Html.span({}) do ...inline(label) end
+      Html.select({"name": "f${position}"}) do
+        ...(options.map { |option| Html.option({}) do Html.text(option) end })
+      end
     end
   end
 
@@ -442,15 +450,19 @@ private do
   # What the API was sent, as JSON gives it: an object or a list only once a
   # type pattern says it is one; anything else reads as an empty one.
   fieldsOf : Any -> {String: Any}
-  let fieldsOf(given) = match given do
-    fields: {String: Any} => fields
-    _ => {}
+  let fieldsOf(given) do
+    match given do
+      fields: {String: Any} => fields
+      _ => {}
+    end
   end
 
   itemsOf : Any -> [Any]
-  let itemsOf(given) = match given do
-    items: [Any] => items
-    _ => []
+  let itemsOf(given) do
+    match given do
+      items: [Any] => items
+      _ => []
+    end
   end
 
   # --- Text inside a block ----------------------------------------------------
@@ -464,8 +476,10 @@ private do
   let marked(Italic(inner)) = Html.em({}) do ...(inner.map { |span| marked(span) }) end
   let marked(Struck(inner)) = Html.s({}) do ...(inner.map { |span| marked(span) }) end
   let marked(Mono(text)) = Html.code({}) do Html.text(text) end
-  let marked(Anchor(address)) = Html.a({"href": address, "target": "_blank", "rel": "noopener noreferrer nofollow"}) do
-    Html.text(address)
+  let marked(Anchor(address)) do
+    Html.a({"href": address, "target": "_blank", "rel": "noopener noreferrer nofollow"}) do
+      Html.text(address)
+    end
   end
 
   # Words one at a time: an address becomes a link, and everything between

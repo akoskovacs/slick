@@ -14,7 +14,21 @@ foul bearer(header) do
   return None if token.empty?
 
   match Users.findByToken(Metro.Auth.Token.digest(token)) do
-    Ok(Just(bot)) => return Just(bot)
-    _ => return None
+    Ok(Just(bot)) => keptOut?(bot) then None else Just(bot)
+    _             => None
+  end
+end
+
+private do
+  # A bot goes with its owner: somebody suspended does not go on through
+  # one. An owner who cannot be looked up counts as suspended.
+  foul keptOut?(bot: User) -> Bool do
+    return true if bot.suspended?
+    return false if bot.ownerId.empty?
+
+    match Users.find(bot.ownerId) do
+      Ok(Just(owner)) => owner.suspended?
+      _               => true
+    end
   end
 end

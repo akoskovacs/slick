@@ -1,5 +1,5 @@
 ---
-params: [email: String, problems: [String]]
+params: [address: String, other: String, email: String, problems: [String]]
 ---
 <% if !problems.empty? %>
 <ul class="failure" role="alert">
@@ -8,7 +8,7 @@ params: [email: String, problems: [String]]
   <% end %>
 </ul>
 <% end %>
-<form method="post" action="/signin" class="credentials">
+<form method="post" action="<%= address %>" class="credentials">
   <label class="field"><span class="label">Email</span>
     <input type="email" name="email" value="<%= email %>" autocomplete="username" required autofocus>
   </label>
@@ -17,4 +17,6 @@ params: [email: String, problems: [String]]
   </label>
   <button type="submit" class="primary">Sign in</button>
 </form>
-<p class="switch">No account yet? <a href="/register">Register</a></p>
+<% if !other.empty? %>
+<p class="switch">No account yet? <a href="<%= other %>">Register</a></p>
+<% end %>

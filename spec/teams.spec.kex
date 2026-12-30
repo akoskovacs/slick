@@ -33,10 +33,10 @@ describe("App.Live.Teams, making one") do
       let (unnamed, _) = stepped(world, world.ada, Tab {}, [("event", "team-create"), ("name", "")])
       Assert.truthy(!unnamed.dialogProblem.empty?)
       Assert.equal(unnamed.dialog, App.Live.Tab.TeamDialog)
-      let (taken, takenChanged) = stepped(world, world.bob, Tab {}, [("event", "team-create"), ("name", "Other"), ("handle", "@design-crew")])
+      let (taken, takenChanged) = stepped(world, world.ada, Tab {}, [("event", "team-create"), ("name", "Other"), ("handle", "@design-crew")])
       Assert.falsy(takenChanged)
       Assert.truthy(taken.dialogProblem.contains?("already a team"))
-      let (malformed, malformedChanged) = stepped(world, world.bob, Tab {}, [("event", "team-create"), ("name", "Ops"), ("handle", "Ops!")])
+      let (malformed, malformedChanged) = stepped(world, world.ada, Tab {}, [("event", "team-create"), ("name", "Ops"), ("handle", "Ops!")])
       Assert.falsy(malformedChanged)
       Assert.truthy(malformed.dialogProblem.contains?("A handle has"))
     end
@@ -46,7 +46,7 @@ describe("App.Live.Teams, making one") do
     with Harmat.Connection = fresh() do
       let world = populated()
       let design = createDesign(world)
-      let (_, changed) = stepped(world, world.bob, design, [("event", "team-update"), ("name", "Design"), ("description", "Everything visual")])
+      let (_, changed) = stepped(world, world.ada, design, [("event", "team-update"), ("name", "Design"), ("description", "Everything visual")])
       Assert.truthy(changed)
       let pane = shown(world, world.ada, design)
       Assert.truthy(pane.contains?("Everything visual"))
@@ -80,11 +80,43 @@ describe("App.Live.Teams, who is in one") do
       let (crewOnly, _) = stepped(world, world.ada, Tab {}, [("event", "channel-create"), ("title", "crew-only"), ("access", "private"), ("team", design.team.as(String))])
       Assert.truthy(world.bob.visible(crewOnly.organization, crewOnly.conversation).set?)
       Assert.equal(world.eve.visible(crewOnly.organization, crewOnly.conversation), None)
-      stepped(world, world.eve, Tab { team: design.team }, [("event", "team-join")])
+      stepped(world, world.ada, design, [("event", "team-add"), ("person", world.eve.id.as(String))])
       Assert.truthy(world.eve.visible(crewOnly.organization, crewOnly.conversation).set?)
       stepped(world, world.eve, Tab { team: design.team }, [("event", "team-leave")])
       Assert.equal(world.eve.visible(crewOnly.organization, crewOnly.conversation), None)
       Assert.truthy(shown(world, world.bob, Tab { team: design.team }).contains?("🔒 crew-only"))
+    end
+  end
+
+  it("is an administrator's to make and to change, and anybody's to leave") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let design = createDesign(world)
+      stepped(world, world.ada, design, [("event", "team-add"), ("person", world.bob.id.as(String))])
+      let bob = world.bob.id.as(String)
+      let attempts = [
+        (world.eve, [("event", "team-create"), ("name", "Mine")]),
+        (world.eve, [("event", "team-join")]),
+        (world.eve, [("event", "team-remove"), ("user", bob)]),
+        (world.bob, [("event", "team-add"), ("person", world.eve.id.as(String))]),
+        (world.bob, [("event", "team-update"), ("name", "Hijacked"), ("description", "")])
+      ]
+      attempts.each do |attempt|
+        let (who, fields) = attempt
+        let (_, changed) = stepped(world, who, design, fields)
+        Assert.falsy(changed)
+      end
+      let Ok(Just(team)) = DB.Repositories.Teams.find(design.team)
+      Assert.equal(team.members, [world.ada.id, world.bob.id])
+      Assert.equal(team.name, "Design Crew")
+
+      let pane = shown(world, world.bob, design)
+      Assert.truthy(pane.contains?("data-event=\"team-leave\""))
+      ["team-join", "team-add", "team-remove", "data-dialog=\"team-edit\"", "data-dialog=\"team\""].each do |control|
+        Assert.falsy(pane.contains?(control))
+      end
+      let (_, left) = stepped(world, world.bob, design, [("event", "team-leave")])
+      Assert.truthy(left)
     end
   end
 

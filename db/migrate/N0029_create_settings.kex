@@ -1,0 +1,13 @@
+# What a server administrator has set, by name. A setting nobody has touched
+# has no row, and is what App.Services.Settings says it is.
+module DB.Migrate.N0029CreateSettings
+
+using Harmat.Migration, as: Migration
+using Harmat.Migration, only: [createTable]
+
+let change = Migration.define :create_settings, follows: :add_suspensions do
+  createTable(:settings) do |t|
+    t.text(:name, primaryKey: true)
+    t.text(:value)
+  end
+end

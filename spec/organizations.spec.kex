@@ -1,3 +1,4 @@
+using App.Services.Settings, as: Settings
 using App.Live.Tab, only: [Tab]
 using App.Models.User, only: [User]
 using Metro.Live.Presence, only: [Presence]
@@ -34,11 +35,23 @@ end
 
 describe("App.Live.Organizations, making one") do
   it("shows a database failure instead of claiming the name is taken") do
+    with Harmat.Connection = fresh() do
+      let founder = registered("Founder", "founder@example.com")
+      let broken = Harmat.Odbc.Statement { statement: "DROP TABLE conversations", params: [] }
+      let Ok(_) = Harmat.Connection.run(broken)
+      let (failed, changed) = App.Live.Organizations.create(founder, Tab {}, "Acme", [])
+      Assert.falsy(changed)
+      Assert.equal(failed.dialog, App.Live.Tab.OrganizationDialog)
+      Assert.truthy(failed.dialogProblem.contains?("conversations"))
+      Assert.falsy(failed.dialogProblem.contains?("already"))
+    end
+  end
+
+  it("lets nobody create one while the settings cannot be read") do
     let founder = User { id: "u1".as(UserId), email: "founder@example.com", name: "Founder" }
     let (failed, changed) = App.Live.Organizations.create(founder, Tab {}, "Acme", [])
     Assert.falsy(changed)
     Assert.equal(failed.dialog, App.Live.Tab.OrganizationDialog)
-    Assert.truthy(failed.dialogProblem.contains?("no database connected"))
     Assert.falsy(failed.dialogProblem.contains?("already"))
   end
 
@@ -67,10 +80,18 @@ describe("App.Live.Organizations, making one") do
     end
   end
 
-  it("makes one with its founder as administrator, and a #general") do
+  it("makes one when anyone may, with its founder as administrator, and a #general") do
     with Harmat.Connection = fresh() do
       let world = populated()
       let zed = registered("Zed", "zed@example.com")
+      let refused = stepped(world, zed, Tab {}, [("event", "organization-create"), ("name", "Initech")])
+      let (_, founded) = refused
+      Assert.falsy(founded)
+      Assert.falsy(shown(world, zed, Tab {}).contains?("organization-create"))
+      Assert.falsy(shown(world, world.bob, Tab {}).contains?("Create an organization"))
+
+      let Ok(_) = Settings.allowAnyone(Settings.OrganizationCreation, true)
+      Assert.truthy(shown(world, zed, Tab {}).contains?("organization-create"))
       let (made, changed) = stepped(world, zed, Tab {}, [("event", "organization-create"), ("name", "Initech")])
       Assert.truthy(changed)
       Assert.truthy(!made.organization.empty?)
@@ -85,6 +106,7 @@ describe("App.Live.Organizations, making one") do
     with Harmat.Connection = fresh() do
       let world = populated()
       let zed = registered("Zed", "zed@example.com")
+      let Ok(_) = Settings.allowAnyone(Settings.OrganizationCreation, true)
       let (unnamed, _) = stepped(world, zed, Tab {}, [("event", "organization-create"), ("name", "!")])
       Assert.truthy(!unnamed.dialogProblem.empty?)
       Assert.equal(unnamed.dialog, App.Live.Tab.OrganizationDialog)

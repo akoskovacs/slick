@@ -1,7 +1,7 @@
 # Slick and the PostgreSQL it keeps its data in.
 #
 #   docker compose up --build              http://localhost:4000
-#   docker compose run --rm app seed       plant the environment's seeds
+#   docker compose run --rm app db:seed    plant the environment's seeds
 #   docker compose down                    stop; the data stays in its volume
 #   docker compose down --volumes          stop, and forget the data
 #

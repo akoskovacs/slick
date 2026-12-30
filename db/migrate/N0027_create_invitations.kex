@@ -1,0 +1,19 @@
+# Links that let whoever has one join an organization, made by its
+# administrators to be sent however they like. An organization has one at a
+# time: a new one takes the place of the one before. The token itself is
+# kept, not a digest of it, so that the link can be shown again.
+module DB.Migrate.N0027CreateInvitations
+
+using Harmat.Migration, as: Migration
+using Harmat.Migration, only: [createTable, addIndex]
+
+let change = Migration.define :create_invitations, follows: :count_moments do
+  createTable(:invitations) do |t|
+    t.text(:organization_id, primaryKey: true)
+    t.text(:token)
+    t.text(:created_by)
+    t.bigint(:created_at)
+    t.bigint(:expires_at)
+  end
+  addIndex(:invitations, [:token], unique: true)
+end

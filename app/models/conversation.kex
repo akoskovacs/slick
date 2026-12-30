@@ -60,6 +60,10 @@ make Conversation do
   let group? -> Bool = @kind == Group
   let direct? -> Bool = @kind == PrivateChat
 
+  # Whether it is only for the people in it, whatever role anybody else has:
+  # a private chat or a group chat, and not a private channel.
+  let personal? -> Bool = direct? || group?
+
   # Whether anyone in the organization may read it: a public channel.
   let public? -> Bool = @kind == Channel && @access == Public
 

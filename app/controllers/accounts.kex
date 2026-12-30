@@ -1,31 +1,47 @@
-# Signing in, signing out and registering.
+# Signing in, signing out, registering, and changing one's password.
 module App.Controllers.Accounts
 
 using Metro.WebRequest, only: [WebRequest]
-using App.Controllers.Application, only: [page, COOKIE]
+using App.Controllers.Application, only: [COOKIE, attemptsFor, hubFor, page, userFor]
+using App.Services.Authentication, as: Authentication
+using App.Services.Settings, as: Settings
 
-foul signInPage(request: WebRequest) -> WebRequest = page(request, 200, App.Views.Auth.signin("", []))
+foul signInPage(request: WebRequest) -> WebRequest = showSignIn(request, 200, "", [])
 
 signIn : WebRequest -> WebRequest
 foul signIn(request) do
   let email = request.param("email").or("")
-  match App.Services.Authentication.signIn(email, request.param("password").or("")) do
-    Ok(token) => return entered(request, token)
-    Error(problems) => return page(request, 422, App.Views.Auth.signin(email, problems))
+  match authenticate(request, email, request.param("password").or("")) do
+    Ok(token)                 => entered(request, token)
+    Error((status, problems)) => showSignIn(request, status, email, problems)
   end
+end
+
+# Signs in, unless there have been too many attempts. The session
+# token, or the status to answer with and what was wrong.
+foul authenticate(request: WebRequest, email: String, password: String) -> String or! (Integer, [String]) do
+  let key = Authentication.countedUnder(email, request.cookie(BROWSER))
+  tried(request, key) { Authentication.signIn(email, password) }
 end
 
 signOut : WebRequest -> WebRequest
 foul signOut(request) do
   App.Services.Authentication.signOut(request.cookie(COOKIE))
+  # The tabs still open on this session ask again, and find it ended.
+  hubFor(request).changed("${Metro.Id.serial}", "everyone")
   return request.withCookie(Metro.Cookies.cleared(COOKIE)).redirect("/signin")
 end
 
-registrationPage : WebRequest -> WebRequest
-foul registrationPage(request) = page(request, 200, App.Views.Auth.register("", "", []))
+foul registrationPage(request: WebRequest) -> WebRequest do
+  return refuseRegistration(request) if !Settings.open?(Settings.Registration)
+
+  page(request, 200, App.Views.Auth.register("", "", []))
+end
 
 register : WebRequest -> WebRequest
 foul register(request) do
+  return refuseRegistration(request) if !Settings.open?(Settings.Registration)
+
   let name = request.param("name").or("")
   let email = request.param("email").or("")
   let password = request.param("password").or("")
@@ -36,12 +52,78 @@ foul register(request) do
   end
 end
 
-private do
-  # Signed in: hand the browser its session and send it home. `Secure` goes
-  # on the cookie when the request arrived over HTTPS, as a proxy reports it.
-  entered : WebRequest -> String -> WebRequest
-  let entered(request, token) do
-    let secure? = request.header("X-Forwarded-Proto") == Just("https")
-    request.withCookie(Metro.Cookies.issued(COOKIE, token, App.Services.Authentication.LIFETIME, secure?)).redirect("/")
+foul passwordPage(request: WebRequest) -> WebRequest do
+  page(request, 200, App.Views.Auth.password(userFor(request).email, []))
+end
+
+foul changePassword(request: WebRequest) -> WebRequest do
+  let user = userFor(request)
+  let token = request.cookie(COOKIE).or("")
+  let changed = tried(request, "password ${user.id}") do
+    Authentication.changePassword(
+      user,
+      request.field("current").or(""),
+      request.field("password").or(""),
+      request.field("password_confirmation").or(""),
+      token
+    )
   end
+  match changed do
+    Ok(_)                     => do
+      hubFor(request).changed("${Metro.Id.serial}", "everyone")
+      remembered(request, token).redirect("/")
+    end
+    Error((status, problems)) => page(request, status, App.Views.Auth.password(user.email, problems))
+  end
+end
+
+# Hands the browser its session, and what it is known by from now on.
+foul startSession(request: WebRequest, token: String) -> WebRequest do
+  let session = Metro.Cookies.issued(COOKIE, token, Authentication.LIFETIME, secure?(request))
+  remembered(request.withCookie(session), token)
+end
+
+private do
+  # The cookie a browser somebody has signed in on is known by. It outlives
+  # the session, and opens nothing.
+  let BROWSER = "slick_browser"
+
+  # A year.
+  let KNOWN_FOR = 31536000
+
+  # `Secure` goes on a cookie when the request arrived over HTTPS, as a proxy
+  # reports it.
+  let secure?(request: WebRequest) -> Bool = request.header("X-Forwarded-Proto") == Just("https")
+
+  foul remembered(request: WebRequest, token: String) -> WebRequest do
+    match Authentication.recognition(token) do
+      Just(known) => request.withCookie(Metro.Cookies.issued(BROWSER, known, KNOWN_FOR, secure?(request)))
+      None        => request
+    end
+  end
+
+  # Does what takes a password, counted under `key`, unless it is too soon.
+  foul tried(request: WebRequest, key: String, work: Block<A or! [String]>) -> A or! (Integer, [String]) do
+    let attempts = attemptsFor(request)
+    let wait = attempts.begin(key, Metro.Clock.seconds).or(1)
+    let pause = wait == 1 then "a second" else "${wait} seconds"
+    return Error((429, ["Too many attempts. Try again in ${pause}."])) if wait > 0
+
+    match work() do
+      Ok(done)        => do
+        attempts.succeeded(key)
+        Ok(done)
+      end
+      Error(problems) => Error((422, problems))
+    end
+  end
+
+  foul showSignIn(request: WebRequest, status: Integer, email: String, problems: [String]) -> WebRequest do
+    page(request, status, App.Views.Auth.signin(email, problems, Settings.open?(Settings.Registration)))
+  end
+
+  foul refuseRegistration(request: WebRequest) -> WebRequest = page(request, 403, App.Views.Auth.closed)
+
+  # Signed in: sent home with a session.
+  foul entered(request: WebRequest, token: String) -> WebRequest = startSession(request, token).redirect("/")
 end

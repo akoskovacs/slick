@@ -9,6 +9,7 @@ using App.Models.Attachment, only: [Attachment]
 using App.Models.Command, only: [Command]
 using App.Models.Conversation, only: [Conversation]
 using App.Models.Draft, only: [Draft]
+using App.Models.Invitation, only: [Invitation]
 using App.Models.Invocation, only: [Invocation]
 using App.Models.Message, only: [Message]
 using App.Models.Organization, only: [Organization]
@@ -43,6 +44,8 @@ record Sidebar do
   people : [User] = []
   online : [String] = []
   bots : [User] = []
+  # The link into the organization: only while its people are managed.
+  invitation : Invitation? = None
   operators : {String: [String]} = {}
   drafts : [Draft] = []
   unread : Unread = Unread {}
@@ -50,6 +53,8 @@ record Sidebar do
   serverAdmins : [UserId] = []
   administrator : Bool = false
   serverAdmin? : Bool = false
+  # Whether they may create an organization.
+  founder? : Bool = false
 end
 
 # The conversation a tab shows, and what is beside it; `Pane {}` when it

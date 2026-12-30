@@ -3,7 +3,7 @@
 ## Filed issues
 
 - **[#586](https://github.com/kexhq/kex/issues/586): Builds should show the current phase and source file.** `tey build`
-  invokes Kex for `main.kex`; while Kex loads, checks, expands and compiles
+  invokes Kex for `src/main.kex`; while Kex loads, checks, expands and compiles
   its dependencies, the terminal can stay silent for minutes. There is no
   CLI verbosity option for reporting which source file is active. The
   `KEX_TIMINGS=1` diagnostics report aggregate phase durations, but not the
@@ -195,7 +195,7 @@ Still 0.4.0-rc.3, still untagged.
 
 Adopted in Slick:
 
-- **`seeded`, not `sown`,** in `main.kex` (#557: the stdlib's
+- **`seeded`, not `sown`,** in `src/main.kex` (#557: the stdlib's
   `Random.seeded/1` took the capability context away from it — #494).
   `tey run seed` plants the seeds through it.
 - **Block parameters spread tuples** (#557, #537): every `match entry do
@@ -520,10 +520,10 @@ on `3111d30`.
    place of a name another module imports.
 
    Met a third time in opencode-bot: a private `failed : Any -> [String]`
-   in `OpenCode.Local` made `main.kex`'s own `failed(reason)` — same name,
+   in `OpenCode.Local` made `src/main.kex`'s own `failed(reason)` — same name,
    one argument — compile to a call that does not exist
    (`undefined function failed/1 in main/1`). muse-bot, identical but for
-   that helper, builds. Renamed `failureOf`. Slick's `main.kex` already
+   that helper, builds. Renamed `failureOf`. Slick's `src/main.kex` already
    notes the same for a function it had to call `sown` instead of `seeded`.
 
    **Still open on `3111d30`:** no fix PR in Kex's log, and Slick's routes
@@ -609,4 +609,3 @@ one `Metro.Storage.Service` and `_label, _longest`. What is left is below.
 | Harmat | `Database.ongoing`, `begun`, `ended` | 4 | private to Harmat, if the store's connection can be given the transaction another way |
 | Slick `app/views/chat.kex` | `Detail.key` | `slot` is a keyword | `slot` or `column` |
 | Slick `app/views/chat.kex` | `let open = conversationPane(…)` | `main` is a keyword | `main` |
-| Slick `config/routes.kex` | imported `uploaded`, `fetched` | 6 (works on 286c026) | either way |

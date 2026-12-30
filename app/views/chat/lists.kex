@@ -70,7 +70,9 @@ end
 
 # Whether a private chat with somebody has something written and not sent.
 waiting : [Draft] -> UserId -> Bool
-let waiting(drafts, personId) = drafts.any? do |draft|
-  !draft.personId.empty? && draft.personId == personId
+let waiting(drafts, personId) do
+  drafts.any? do |draft|
+    !draft.personId.empty? && draft.personId == personId
+  end
 end
 

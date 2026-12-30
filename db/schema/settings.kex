@@ -1,0 +1,15 @@
+# The `settings` table: what a server administrator has set, by name.
+module DB.Schema.Settings
+
+using Harmat.Table, as: Table
+
+# Known while compiling: a query over this table is written then.
+compiled do
+  let table = Table.define :settings do |t|
+    t.text(:name, primaryKey: true)
+    t.text(:value)
+  end
+
+  let name  = table.textColumn(:name)
+  let value = table.textColumn(:value)
+end

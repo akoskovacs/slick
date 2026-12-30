@@ -1,0 +1,35 @@
+# The settings of the server, which its administrators change at
+# /admin/settings. Each is read when it is needed: a change holds at once.
+module App.Services.Settings
+
+using DB.Repositories.Organizations, as: Organizations
+using DB.Repositories.Settings, as: Settings
+using DB.Repositories.Users, as: Users
+using Harmat.Database, as: Database
+
+# What anyone may be let do, and is not until an administrator says so: make
+# an account without an invitation, and create an organization.
+type Permission = Registration | OrganizationCreation
+
+# Whether anyone may do it now. On a new server the first one may: the first
+# account and the first organization have nobody to ask.
+foul open?(permission: Permission) -> Bool = anyone?(permission) || first?(permission)
+
+# Whether it is set to anyone. A setting that cannot be read is not.
+foul anyone?(permission: Permission) -> Bool do
+  Settings.find(Database.spelled(permission)) == Ok(Just(ANYONE))
+end
+
+# Lets anyone do it, or not.
+foul allowAnyone(permission: Permission, anyone?: Bool) -> Integer or! String do
+  Settings.set(Database.spelled(permission), anyone? then ANYONE else RESTRICTED)
+end
+
+private do
+  let ANYONE     = "anyone"
+  let RESTRICTED = "restricted"
+
+  first? : Permission -> Bool
+  foul first?(Registration)         = Users.none?
+  foul first?(OrganizationCreation) = Organizations.none?
+end

@@ -1,0 +1,58 @@
+# The link into each organization that has one.
+#
+#   DB.Repositories.Invitations.find(token)
+module DB.Repositories.Invitations
+
+using Harmat.Database, as: Database
+using App.Models.Ids, only: [UserId]
+using App.Models.Invitation, only: [Invitation, LIFETIME]
+using App.Models.Organization, only: [OrganizationId]
+
+# Makes an organization's link, in place of the one it had: that one stops
+# working.
+foul create(organizationId: OrganizationId, by: UserId) -> Invitation or! String do
+  let now = Metro.Clock.milliseconds
+  let token = Metro.Auth.Token.fresh.take(32).lowerCase
+  let expiresAt = now + LIFETIME
+  let row = {
+    organization_id: organizationId,
+    token: token,
+    created_by: by,
+    created_at: now,
+    expires_at: expiresAt
+  }
+  let made : Invitation or! String = Database.transaction do
+    revoke(organizationId).try
+    Database.insert(DB.Schema.Invitations.table)
+      .values(row)
+      .run
+      .try
+    Ok(Invitation {
+      organizationId: organizationId,
+      token: token,
+      expiresAt: expiresAt
+    })
+  end
+  return made
+end
+
+# The invitation with this token, expired or not.
+foul find(token: String) -> Invitation? or! String do
+  return Database.select().from(DB.Schema.Invitations.table)
+    .where(DB.Schema.Invitations.token == token)
+    .first(as: Invitation)
+end
+
+# An organization's invitation, expired or not.
+foul findFor(organizationId: OrganizationId) -> Invitation? or! String do
+  return Database.select().from(DB.Schema.Invitations.table)
+    .where(DB.Schema.Invitations.organizationId == organizationId)
+    .first(as: Invitation)
+end
+
+# Turns an organization's link off.
+foul revoke(organizationId: OrganizationId) -> Integer or! String do
+  return Database.delete(DB.Schema.Invitations.table)
+    .where(DB.Schema.Invitations.organizationId == organizationId)
+    .run
+end

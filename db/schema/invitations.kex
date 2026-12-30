@@ -1,0 +1,19 @@
+# The `invitations` table. `created_at` and `expires_at` are milliseconds
+# since 1970. See db/migrate/N0027_create_invitations.kex.
+module DB.Schema.Invitations
+
+using Harmat.Table, as: Table
+
+# Known while compiling: a query over this table is written then.
+compiled do
+  let table = Table.define :invitations do |t|
+    t.text(:organization_id, primaryKey: true)
+    t.text(:token)
+    t.text(:created_by)
+    t.bigint(:created_at)
+    t.bigint(:expires_at)
+  end
+
+  let organizationId = table.textColumn(:organization_id)
+  let token          = table.textColumn(:token)
+end

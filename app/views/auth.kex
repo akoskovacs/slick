@@ -5,15 +5,55 @@ module App.Views.Auth
 let frame = Template.html(Kex.embed("layouts/auth.html.ket"))
 let signinForm = Template.html(Kex.embed("auth/signin.html.ket"))
 let registerForm = Template.html(Kex.embed("auth/register.html.ket"))
+let joinForm = Template.html(Kex.embed("auth/join.html.ket"))
+let passwordForm = Template.html(Kex.embed("auth/password.html.ket"))
+let CLOSED = Kex.embed("auth/closed.html")
+let UNINVITED = Kex.embed("auth/uninvited.html")
 
 # The sign-in page. `email` is what was typed last time, so a wrong password
-# does not cost retyping it; the password is never sent back.
-signin : String -> [String] -> String
-let signin(email, problems) = frame("Sign in") { signinForm(email, problems) }
+# does not cost retyping it; the password is never sent back. `open?` is
+# whether anyone may register.
+let signin(email: String, problems: [String], open?: Bool) -> String do
+  frame("Sign in") { signinForm("/signin", open? then "/register" else "", email, problems) }
+end
 
-register : String -> String -> [String] -> String
-let register(name, email, problems) do
+# The registration page while accounts are made by invitation only.
+let closed -> String = frame("Registration is closed") { CLOSED }
+
+# The page to change one's password on.
+let password(email: String, problems: [String]) -> String do
+  frame("Change your password") { passwordForm(email, problems, SHORTEST) }
+end
+
+# The registration page, with what was typed last time.
+let register(name: String, email: String, problems: [String]) -> String do
   frame("Create your account") do
-    registerForm(name, email, problems, "${App.Forms.Credentials.SHORTEST_PASSWORD}")
+    registerForm("/register", "/signin", name, email, problems, SHORTEST)
   end
+end
+
+# An invitation's page at `address`, for somebody signed in.
+let join(address: String, organization: String, who: String, problems: [String]) -> String do
+  frame("Join ${organization}") { joinForm(address, who, problems) }
+end
+
+# An invitation's page for somebody who may need an account.
+let joinRegister(address: String, organization: String, name: String, email: String, problems: [String]) -> String do
+  frame("Join ${organization}") do
+    registerForm(address, "${address}/signin", name, email, problems, SHORTEST)
+  end
+end
+
+# An invitation's page for somebody who has an account.
+let joinSignin(address: String, organization: String, email: String, problems: [String]) -> String do
+  frame("Sign in to join ${organization}") do
+    signinForm("${address}/signin", address, email, problems)
+  end
+end
+
+# The page of an invitation that leads nowhere.
+let uninvited -> String = frame("This invitation no longer works") { UNINVITED }
+
+private do
+  let SHORTEST = "${App.Forms.Credentials.SHORTEST_PASSWORD}"
 end

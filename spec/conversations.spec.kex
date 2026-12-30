@@ -111,6 +111,36 @@ describe("App.Live.Conversations, private chats") do
     end
   end
 
+  it("keeps private and group chats from a server administrator who is not in them") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let organization = world.acme.organization
+      let Ok(_) = DB.Repositories.Grants.grant(Grant.userOnServer(world.mal.id, Grant.Admin))
+      let (chat, _) = stepped(world, world.ada, world.acme, [("event", "direct-open"), ("user", world.bob.id.as(String))])
+      let (trio, _) = stepped(world, world.ada, world.acme, [
+        ("event", "group-create"),
+        ("person", world.bob.id.as(String)),
+        ("person", world.eve.id.as(String))
+      ])
+      let room = createChannel(world, "secret", "private")
+      let reaches? = { |tab: Tab| world.mal.visible(organization, tab.conversation).set? }
+      Assert.truthy(reaches?(room))
+
+      [chat, trio].each do |tab|
+        stepped(world, world.ada, tab, [("event", "message-send"), ("body", "between us")])
+        Assert.falsy(reaches?(tab))
+        Assert.truthy(world.bob.visible(organization, tab.conversation).set?)
+        let (opened, _) = stepped(world, world.mal, Tab { organization: organization }, [("event", "conversation-open"), ("id", tab.conversation.as(String))])
+        Assert.falsy(shown(world, world.mal, opened).contains?("between us"))
+        # Nor by naming it in an event of a tab made up by hand.
+        let forged = Tab { organization: organization, conversation: tab.conversation }
+        let (_, sent) = stepped(world, world.mal, forged, [("event", "message-send"), ("body", "let me in")])
+        Assert.falsy(sent)
+        Assert.falsy(shown(world, world.mal, forged).contains?("between us"))
+      end
+    end
+  end
+
   it("lets a server administrator chat with themselves without an organization membership") do
     with Harmat.Connection = fresh() do
       let world = populated()
@@ -328,6 +358,7 @@ describe("App.Live.Conversations, a channel's settings") do
     with Harmat.Connection = fresh() do
       let world = populated()
       let random = createChannel(world, "random", "public")
+      let Ok(_) = DB.Repositories.Grants.grant(Grant.userOnOrganization(world.bob.id, world.acme.organization, Grant.Admin))
       let (bobs, _) = stepped(world, world.bob, Tab {}, [("event", "team-create"), ("name", "Ops")])
       let (refused, changed) = stepped(world, world.ada, random, [("event", "channel-configure"), ("access", "public"), ("bot-access", "all_bots"), ("team", bobs.team.as(String))])
       Assert.falsy(changed)

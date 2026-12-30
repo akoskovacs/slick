@@ -404,18 +404,20 @@ private do
   end
 
   toldInvocation : User -> [User] -> Invocation -> Conversation -> {String: Any}
-  let toldInvocation(bot, people, used, conversation) = {
-    "id": used.id,
-    "command": used.command,
-    "arguments": used.arguments,
-    "channel": conversation.channel? then conversation.title else "",
-    "person": conversation.direct? then conversation.counterpart(bot.id).as(String) else "",
-    "group": conversation.group? then conversation.id.as(String) else "",
-    "thread": used.threadId,
-    "user": used.userId,
-    "author": people.find { |person| person.id == used.userId }.map(&.shown).or("Someone"),
-    "invokedAt": used.invokedAt
-  }
+  let toldInvocation(bot, people, used, conversation) do
+    {
+      "id": used.id,
+      "command": used.command,
+      "arguments": used.arguments,
+      "channel": conversation.channel? then conversation.title else "",
+      "person": conversation.direct? then conversation.counterpart(bot.id).as(String) else "",
+      "group": conversation.group? then conversation.id.as(String) else "",
+      "thread": used.threadId,
+      "user": used.userId,
+      "author": people.find { |person| person.id == used.userId }.map(&.shown).or("Someone"),
+      "invokedAt": used.invokedAt
+    }
+  end
 
   # A thread as the API tells it: the message it hangs from, then the
   # replies, oldest first. Nothing, when the message is not one of this

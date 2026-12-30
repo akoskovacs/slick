@@ -43,7 +43,7 @@ end
 # The people and organizations of `World`, made the way people make them.
 foul populated() -> World do
   let statuses = Process.spawn(Presence {})
-  let probe = Config.Routes.routes(Process.spawn(Metro.Live.Hub.Hub {}), Process.spawn(App.Live.Events.Bus {}), statuses, [])
+  let probe = Config.Routes.connect(Process.spawn(Metro.Live.Hub.Hub {}), Process.spawn(App.Live.Events.Bus {}), statuses, [])
   let unpeopled = World {
     statuses: statuses,
     rootSegments: probe.rootSegments,
@@ -54,6 +54,9 @@ foul populated() -> World do
     acme: Tab {},
     other: Tab {}
   }
+  # Mallory is no server administrator, and creates one too.
+  let creation = App.Services.Settings.OrganizationCreation
+  let Ok(_) = App.Services.Settings.allowAnyone(creation, true)
   let ada = unpeopled.ada
   let mal = unpeopled.mal
   let (acme, _) = stepped(unpeopled, ada, Tab {}, [("event", "organization-create"), ("name", "Acme Corp")])
@@ -61,6 +64,7 @@ foul populated() -> World do
   stepped(unpeopled, ada, acme, [("event", "invite-send"), ("email", "eve@example.com")])
   let (other, _) = stepped(unpeopled, mal, Tab {}, [("event", "organization-create"), ("name", "Other")])
   stepped(unpeopled, mal, other, [("event", "invite-send"), ("email", "ada@example.com")])
+  let Ok(_) = App.Services.Settings.allowAnyone(creation, false)
   World {
     ...unpeopled,
     acme: acme,
@@ -86,4 +90,12 @@ foul said(world: World, user: User, body: String) -> String do
     .filter { |each| each.startsWith?("m") }
     .last
     .or("")
+end
+
+# The address of a new link into Acme Corp, made by Ada in a tab.
+foul createLink(world: World) -> String do
+  let managing = Tab { ...world.acme, dialog: App.Live.Tab.PeopleDialog }
+  let (after, _) = stepped(world, world.ada, managing, [("event", "invite-link-create")])
+  let found = shown(world, world.ada, after).split("data-path=\"").second.or("")
+  found.split("\"").first.or("")
 end

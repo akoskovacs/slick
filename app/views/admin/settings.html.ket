@@ -1,0 +1,17 @@
+---
+params: [registration?: Bool, organizations?: Bool]
+---
+<form class="admin-settings" method="post" action="/admin/settings">
+  <fieldset>
+    <legend>Who can make an account</legend>
+    <label><input type="radio" name="registration" value="restricted" <% if !registration? %>checked<% end %>> Only people with an invitation link</label>
+    <label><input type="radio" name="registration" value="anyone" <% if registration? %>checked<% end %>> Anyone who can reach this server</label>
+  </fieldset>
+  <fieldset>
+    <legend>Who can create an organization</legend>
+    <label><input type="radio" name="organizations" value="restricted" <% if !organizations? %>checked<% end %>> Only server administrators</label>
+    <label><input type="radio" name="organizations" value="anyone" <% if organizations? %>checked<% end %>> Anyone with an account</label>
+    <p class="hint">Whoever creates one administers it, and can invite people to this server.</p>
+  </fieldset>
+  <button type="submit" class="primary">Save</button>
+</form>

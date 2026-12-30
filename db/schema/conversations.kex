@@ -2,14 +2,13 @@
 # db/migrate/N0004_create_conversations.kex and N0021_add_groups.kex.
 module DB.Schema.Conversations
 
+using Harmat.Table, as: Table
 using App.Models.Conversation, only: [Conversation]
 using App.Models.Conversation, as: Conversation
-using Harmat.Table, as: Table
-using Harmat.Table, only: [Definition]
 
 # Known while compiling: a query over this table is written then.
 compiled do
-  let definition = Table.define :conversations do |t|
+  let table = Table.define :conversations do |t|
     t.text(:id, primaryKey: true)
     t.text(:kind, oneOf: Harmat.Column.choices(Type.of(Conversation.Channel)))
     t.text(:slug)
@@ -25,16 +24,16 @@ compiled do
     t.text(:bot_access, default: Type.of(Conversation.NoBots).constructorValue(Conversation.Mentions).or(""), oneOf: Harmat.Column.choices(Type.of(Conversation.NoBots)))
   end
 
-  let id = definition.textColumn(:id)
-  let kind = definition.textColumn(:kind)
-  let slug = definition.textColumn(:slug)
-  let title = definition.textColumn(:title)
-  let topic = definition.textColumn(:topic)
-  let firstUser = definition.textColumn(:first_user)
-  let secondUser = definition.textColumn(:second_user)
-  let createdAt = definition.wholeColumn(:created_at)
-  let organizationId = definition.textColumn(:organization_id)
-  let access = definition.textColumn(:access)
-  let teamId = definition.textColumn(:team_id)
-  let botAccess = definition.textColumn(:bot_access)
+  let id             = table.textColumn(:id)
+  let kind           = table.textColumn(:kind)
+  let slug           = table.textColumn(:slug)
+  let title          = table.textColumn(:title)
+  let topic          = table.textColumn(:topic)
+  let firstUser      = table.textColumn(:first_user)
+  let secondUser     = table.textColumn(:second_user)
+  let createdAt      = table.wholeColumn(:created_at)
+  let organizationId = table.textColumn(:organization_id)
+  let access         = table.textColumn(:access)
+  let teamId         = table.textColumn(:team_id)
+  let botAccess      = table.textColumn(:bot_access)
 end

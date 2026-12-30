@@ -3,7 +3,7 @@ module App.Controllers.Chat
 
 using Metro.WebRequest, only: [WebRequest]
 using Net.HTTP.WebSocket, only: [Connection, TextMessage, CloseMessage]
-using App.Controllers.Application, only: [hubFor, statusesFor, eventsFor, userFor, page]
+using App.Controllers.Application, only: [hubFor, statusesFor, eventsFor, userFor, visitor, page]
 
 # The page, opened at the conversation its address names. The live view
 # takes over from there (`joined`) and keeps the address bar in step.
@@ -23,6 +23,10 @@ end
 # socket is opened with `?at=<the page's address>`, and the live view starts
 # where the page was rendered.
 #
+# Who it is is asked again for each event and each time it is drawn: a tab
+# whose session has ended, or whose person was suspended, does nothing more
+# and says so.
+#
 # Having a tab open is being here: said on the way in, taken back on the way
 # out, and the others' pages are told both times.
 joined : WebRequest -> Net.HTTP.WebSocket.Connection -> App.Live.Event.Routes -> Void
@@ -36,8 +40,8 @@ foul joined(request, socket, routes) do
   hub.changed(seat, "everyone")
   Metro.Live.Socket.attached(
     socket, hub, "everyone", App.Live.Addresses.tabFor(user, request.query("at").or("/")),
-    { |tab, event| App.Live.Chat.handled(routes, events, statuses, user, tab, event) },
-    { |tab| App.Live.Chat.markup(statuses, user, tab) }
+    { |tab, event| visitor(request).map { |present| App.Live.Chat.handled(routes, events, statuses, present, tab, event) }.or((tab, false)) },
+    { |tab| visitor(request).map { |present| App.Live.Chat.markup(statuses, present, tab) }.or(App.Views.Chat.SIGNED_OUT) }
   )
   Metro.Live.Presence.departed(statuses, user.id.as(String), seat)
   hub.changed(seat, "everyone")

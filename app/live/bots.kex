@@ -52,15 +52,17 @@ foul create(user, tab, name, owner) do
 end
 
 # Gives a bot a new token; the old one stops working.
-rotateToken : User -> Tab -> UserId -> Outcome
-foul rotateToken(user, tab, id) do
+foul rotateToken(user: User, tab: Tab, id: UserId, bus: Server<App.Live.Events.Bus>) -> Outcome do
   match user.home(tab.organization) do
     None => return unchanged(tab)
     Just(organization) => do
       return refused(tab, DIALOG, notManager(organization)) if !user.mayManageBot?(organization, id)
 
       match user.renewBotToken(organization.id, id) do
-        Ok(token) => return unchanged(revealed(tab, user.managedBotName(organization, id), token))
+        Ok(token) => do
+          bus.dismiss(id)
+          return unchanged(revealed(tab, user.managedBotName(organization, id), token))
+        end
         Error(reason) => return refused(tab, DIALOG, reason)
       end
     end
@@ -83,8 +85,7 @@ end
 
 # Deletes a bot — this person's own, or the tab's organization's — and
 # takes its access with it.
-remove : User -> Tab -> UserId -> Outcome
-foul remove(user, tab, id) do
+foul remove(user: User, tab: Tab, id: UserId, bus: Server<App.Live.Events.Bus>) -> Outcome do
   match user.home(tab.organization) do
     None => return unchanged(tab)
     Just(organization) => do
@@ -92,7 +93,10 @@ foul remove(user, tab, id) do
 
       let name = user.managedBotName(organization, id)
       match user.removeBot(organization.id, id) do
-        Ok(true) => return changed(Tab { ...opened(tab), notice: "${name} was removed." })
+        Ok(true) => do
+          bus.dismiss(id)
+          return changed(Tab { ...opened(tab), notice: "${name} was removed." })
+        end
         Ok(false) => return refused(tab, DIALOG, "That is not one of your bots, or of this organization's.")
         Error(reason) => return refused(tab, DIALOG, reason)
       end
@@ -155,9 +159,9 @@ foul on("bot-create", event) do
     None => refused(event.tab, DIALOG, "Choose who the bot belongs to.")
   end
 end
-foul on("bot-rotate", event) = rotateToken(event.user, event.tab, event.given("id").as(UserId))
+foul on("bot-rotate", event) = rotateToken(event.user, event.tab, event.given("id").as(UserId), event.bus)
 foul on("bot-add", event) = add(event.user, event.tab, event.given("id").as(UserId))
-foul on("bot-remove", event) = remove(event.user, event.tab, event.given("id").as(UserId))
+foul on("bot-remove", event) = remove(event.user, event.tab, event.given("id").as(UserId), event.bus)
 foul on("bot-operators-set", event) = setOperators(event.user, event.tab, event.given("bot").as(UserId), event.picked("operator").map { |id| id.as(UserId) })
 foul on("bot-access-set", event) do
   match Conversation.botAccessFrom(event.given("access")) do
@@ -184,9 +188,11 @@ private do
 
   # The dialog, showing a bot's new token until it is closed.
   revealed : Tab -> String -> String -> Tab
-  let revealed(tab, name, token) = Tab {
-    ...opened(tab),
-    secret: token,
-    secretFor: name
-  }
+  let revealed(tab, name, token) do
+    Tab {
+      ...opened(tab),
+      secret: token,
+      secretFor: name
+    }
+  end
 end

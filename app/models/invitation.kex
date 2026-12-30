@@ -1,0 +1,20 @@
+# A link that lets whoever has it join an organization, until it expires or
+# is turned off. Slick sends it to nobody: an administrator copies it.
+module App.Models.Invitation
+
+using App.Models.Organization, only: [OrganizationId]
+
+# How long one works: seven days, in milliseconds.
+let LIFETIME = 604800000
+
+record Invitation do
+  organizationId : OrganizationId
+  token          : String
+  # Milliseconds since 1970.
+  expiresAt      : Integer
+end
+
+make Invitation do
+  # Whether it still works at a moment, in milliseconds since 1970.
+  let current?(now: Integer) -> Bool = now < @expiresAt
+end

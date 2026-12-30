@@ -18,6 +18,9 @@ let LIFETIME = 2592000
 # What is said for every failed sign-in, whichever half was wrong.
 let REFUSED = "That email and password do not match an account."
 
+# What is said to somebody suspended, once their password was right.
+let SUSPENDED = "Your account is suspended. An administrator can let you in again."
+
 # Creates an account and signs it in. The session token, or what was wrong.
 register : String -> String -> String -> String or! [String]
 foul register(name, email, password) = signedUp(name, email, password, None)
@@ -51,7 +54,58 @@ foul signIn(email, password) do
       return Error([REFUSED])
     end
     # A bot has no password, and no way in through this door.
-    Ok(Just((user, stored))) => !user.bot? && Metro.Auth.Password.matches?(password, stored) then admitted(user.id) else Error([REFUSED])
+    Ok(Just((user, stored))) => do
+      return Error([REFUSED]) if user.bot? || !Metro.Auth.Password.matches?(password, stored)
+      user.suspended? then Error([SUSPENDED]) else admitted(user.id)
+    end
+  end
+end
+
+# What a browser is given once somebody has signed in on it, to be known by
+# when they sign in again: random text, and proof that it is from here. The
+# proof is made with the stored password, so a new password ends it.
+foul recognition(token: String) -> String? do
+  let user = match current(Just(token)) do
+    Just(found) => found
+    None        => return None
+  end
+  match Users.credentials(user.email) do
+    Ok(Just((_, stored))) => do
+      let label = Metro.Auth.Token.fresh()
+      Just("${label}.${proof(label, stored)}")
+    end
+    _                     => None
+  end
+end
+
+# What wrong passwords for an email are counted under. A browser its owner
+# has signed in on has a count of its own, so that somebody guessing
+# elsewhere does not make them wait. An email nobody has is counted too:
+# waiting tells nobody which exist.
+foul countedUnder(email: String, recognized: String?) -> String do
+  let address = App.Forms.Credentials.normalized(email)
+  let given = recognized.or("")
+  return "browser ${given}" if !given.empty? && recognized?(address, given)
+
+  "email ${Metro.Auth.Token.digest(address)}"
+end
+
+# Changes somebody's own password, once they have given the one they have,
+# and signs them out everywhere but in the session of `token`.
+foul changePassword(user: User, given: String, password: String, confirmation: String, token: String) -> Void or! [String] do
+  let problems = App.Forms.Credentials.passwordProblems(password, confirmation)
+  return Error(problems) if !problems.empty?
+
+  match Users.credentials(user.email) do
+    Ok(Just((_, stored))) => do
+      return Error(["That is not your current password."]) if !Metro.Auth.Password.matches?(given, stored)
+      match replacePassword(user.id, password, token) do
+        Ok(_)         => Ok(())
+        Error(reason) => Error([reason])
+      end
+    end
+    Ok(None)              => Error([REFUSED])
+    Error(reason)         => Error([reason])
   end
 end
 
@@ -68,8 +122,8 @@ foul current(Just(token)) do
         return None
       end
       match Users.find(userId) do
-        Ok(found) => found
-        Error(_) => None
+        Ok(Just(user)) => user.suspended? then None else Just(user)
+        _              => None
       end
     end
     _ => None
@@ -87,6 +141,24 @@ end
 private do
   foul now() -> Integer do
     return Metro.Clock.seconds()
+  end
+
+  let proof(label: String, stored: String) -> String = Metro.Auth.Token.digest("${label}:${stored}")
+
+  foul recognized?(address: String, given: String) -> Bool do
+    match (given.split("."), Users.credentials(address)) do
+      # The digests are compared, not what they are of: how long it takes
+      # says nothing about the proof.
+      ([label, shown], Ok(Just((_, stored)))) => do
+        Metro.Auth.Token.digest(shown) == Metro.Auth.Token.digest(proof(label, stored))
+      end
+      _                                       => false
+    end
+  end
+
+  foul replacePassword(id: UserId, password: String, token: String) -> Integer or! String do
+    Users.setPassword(id, Metro.Auth.Password.hashed(password)).try
+    Sessions.revokeOthers(id, Metro.Auth.Token.digest(token))
   end
 
   foul admitted(userId: UserId) -> String or! [String] do
