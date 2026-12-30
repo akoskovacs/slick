@@ -61,9 +61,11 @@ client-side application: the browser shows markup and sends events.
   every other session out. After five wrong passwords each further attempt
   waits, from two seconds up to a minute. A browser its owner has signed in
   on is counted apart, so guessing elsewhere does not keep them waiting.
-- **Administration.** At `/admin`, a server administrator suspends and restores
-  accounts, resets passwords, names other administrators, and looks after
-  every bot and its token. Settings there say who can make an
+- **Administration.** In the menu under one's name, for administrators, and in place
+  of the conversation. An organization's administrators have its people and
+  invitation link, teams, channels and bots there. A server administrator
+  also has every account — suspending, restoring, editing its profile, a new
+  password, naming other administrators — every bot, and the settings. These say who can make an
   account and who can create an organization: unless changed, people with an
   invitation link, and server administrators. The first account and the first
   organization of a new server are anyone's, and the first account is its

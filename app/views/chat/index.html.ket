@@ -19,7 +19,7 @@ params: [failure: String, notice: String, rail: String, organization: String, ad
     <div class="organization">
       <strong><%= organization %></strong>
       <% if administrator? %>
-        <button type="button" class="quiet" data-event="dialog-open" data-dialog="people">Manage people</button>
+        <button type="button" class="quiet" data-event="administration-open" data-section="people">Manage people</button>
       <% end %>
     </div>
     <div class="sidebar-head">
@@ -41,7 +41,7 @@ params: [failure: String, notice: String, rail: String, organization: String, ad
     <ul class="entries"><%== teams %></ul>
     <div class="sidebar-head">
       <h2>Bots</h2>
-      <button type="button" class="quiet" data-event="dialog-open" data-dialog="bots" title="Add a bot, or give one a new API token">⚙</button>
+      <button type="button" class="quiet" data-event="dialog-open" data-dialog="bots" title="Your bots: add one, or give one a new API token">⚙</button>
     </div>
     <ul class="entries people"><%== robots %></ul>
   </nav>

@@ -1,20 +1,26 @@
+using App.Live.Tab, only: [
+  Tab, NoSection, PeopleSection, TeamsSection, ChannelsSection, BotsSection,
+  AccountsSection, ServerBotsSection, SettingsSection
+]
 using App.Models.Grant, as: Grant
+using App.Models.Grant, only: [GrantSubjectId]
 using App.Models.Ids, only: [UserId]
 using App.Models.User, as: User
 using App.Models.User, only: [User]
 using App.Services.Administration, as: Administration
 using App.Services.Authentication, as: Authentication
-using App.Views.Admin, as: Admin
 using Metro.WebRequest, only: [WebRequest, build]
 using Net.HTTP.WebSocket, as: WebSocket
 using Net.HTTP.WebSocket, only: [CloseMessage, Connection, TextMessage]
 using Net, only: [Timeout]
-using Spec.Support, only: [World, fresh, populated, registered]
+using Spec.Support, only: [World, fresh, populated, registered, shown, stepped]
 
-# The administration of the server, over HTTP: Ada is its administrator.
+# The administration. In `administered` Ada is the server's administrator, and
+# in `populated` only Acme Corp's.
 
 let HERE = [("Host", "slick.test"), ("Origin", "http://slick.test")]
 let PHRASE = "a long enough phrase"
+let NOWHERE = "".as(App.Models.Organization.OrganizationId)
 
 foul site -> Metro.Router.Router = Config.Routes.routes
 
@@ -27,7 +33,11 @@ foul visit(session: String, address: String) -> WebRequest do
   site.call(build("GET", address, [("Cookie", "slick_session=${session}")]))
 end
 
-foul act(session: String, address: String) -> WebRequest = submit(session, address, "")
+# A bot of Bob's, in no organization.
+foul made(world: World, name: String) -> User do
+  let Ok((bot, _)) = world.bob.buildBot(NOWHERE, name)
+  bot
+end
 
 foul submit(session: String, address: String, form: String) -> WebRequest do
   site.call(build("POST", address, HERE + [("Cookie", "slick_session=${session}")], form))
@@ -39,46 +49,195 @@ foul administered -> World do
   world
 end
 
-describe("The administration") do
-  it("is there for a server administrator only") do
-    with Harmat.Connection = fresh() do
-      let world = administered
-      Assert.equal(visit("", "/admin").outgoing.get("Location"), Just("/signin"))
-      let bob = sessionOf("bob@example.com")
-      Assert.equal(visit(bob, "/admin").code, 404)
-      Assert.equal(act(bob, "/admin/accounts/${world.bob.id}/promote").code, 404)
-      Assert.falsy(world.bob.serverAdmin?)
+let tabOf(outcome: (Tab, Bool)) -> Tab do
+  let (tab, _) = outcome
+  tab
+end
 
-      let page = visit(sessionOf("ada@example.com"), "/admin")
-      Assert.equal(page.code, 200)
-      Assert.truthy(text(page).contains?("bob@example.com"))
-      Assert.truthy(text(page).contains?("Acme Corp, Other"))
+let changed?(outcome: (Tab, Bool)) -> Bool do
+  let (_, changed) = outcome
+  changed
+end
+
+# Something done to an account from the administration, by its event.
+foul done(world: World, by: User, event: String, to: UserId) -> (Tab, Bool) do
+  stepped(world, by, Tab { section: AccountsSection }, [("event", event), ("user", to.as(String))])
+end
+
+foul configured(world: World, by: User, registration: String, organizations: String) -> (Tab, Bool) do
+  stepped(world, by, Tab { section: SettingsSection }, [
+    ("event", "server-configure"), ("registration", registration), ("organizations", organizations)
+  ])
+end
+
+let form(name: String) -> String = "name=${name}&email=${name}%40example.com&password=correct+horse&password_confirmation=correct+horse"
+
+describe("The administration") do
+  it("opens an organization's sections to its administrators, and the server's to the server's") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let opened = { |who: User, name: String| tabOf(stepped(world, who, world.acme, [("event", "administration-open"), ("section", name)])) }
+      let own = ["people", "teams", "channels", "bots"]
+      let server = ["accounts", "server-bots", "settings"]
+      let Ok(_) = DB.Repositories.Grants.grant(Grant.userOnServer(world.eve.id, Grant.Admin))
+      own.each do |name|
+        Assert.falsy(opened(world.bob, name).section != NoSection)
+        Assert.truthy(opened(world.ada, name).section != NoSection)
+        Assert.truthy(shown(world, world.ada, opened(world.ada, name)).contains?("<h1>Administration</h1>"))
+      end
+      server.each do |name|
+        Assert.falsy(opened(world.bob, name).section != NoSection)
+        Assert.falsy(opened(world.ada, name).section != NoSection)
+        Assert.truthy(shown(world, world.eve, opened(world.eve, name)).contains?("aria-current=\"page\""))
+      end
+      Assert.equal(opened(world.eve, "anything").section, NoSection)
+
+      let menu = "data-event=\"administration-open\""
+      Assert.falsy(shown(world, world.bob, world.acme).contains?(menu))
+      Assert.truthy(shown(world, world.ada, world.acme).contains?(menu))
+      Assert.falsy(shown(world, world.ada, opened(world.ada, "people")).contains?("Whole server"))
     end
   end
 
-  it("finds people by name or email") do
+  it("shows nothing to somebody who names a section themselves, or lost their role") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      [PeopleSection, ChannelsSection, AccountsSection, SettingsSection].each do |section|
+        let page = shown(world, world.bob, Tab { ...world.acme, section: section })
+        Assert.falsy(page.contains?("<h1>Administration</h1>"))
+        Assert.truthy(page.contains?("message-box"))
+      end
+      let accounts = shown(world, world.ada, Tab { ...world.acme, section: AccountsSection })
+      Assert.truthy(accounts.contains?("bob@example.com"))
+      Assert.truthy(accounts.contains?("Acme Corp, Other"))
+      DB.Repositories.Grants.revoke(Grant.idFor(Grant.UserSubject, world.ada.id.as(GrantSubjectId), Grant.ServerResource, "".as(Grant.GrantResourceId)))
+      Assert.falsy(shown(world, world.ada, Tab { ...world.acme, section: AccountsSection }).contains?("Whole server"))
+      let (closed, _) = stepped(world, world.ada, Tab { ...world.acme, section: AccountsSection }, [("event", "refresh")])
+      Assert.equal(closed.section, NoSection)
+    end
+  end
+
+  it("takes nothing about the server from anybody else") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let bot = made(world, "helper")
+      let events = [
+        ("account-suspend", world.eve.id), ("account-restore", world.eve.id), ("account-promote", world.bob.id),
+        ("account-demote", world.ada.id), ("account-password", world.eve.id), ("account-edit", world.eve.id),
+        ("account-update", world.eve.id), ("account-token", bot.id), ("account-remove", bot.id)
+      ]
+      # Bob is an administrator of the organization, and not of the server.
+      let Ok(_) = DB.Repositories.Grants.grant(Grant.userOnOrganization(world.bob.id, world.acme.organization, Grant.Admin))
+      events.each do |event, id|
+        let (after, changed) = done(world, world.bob, event, id)
+        assert(!changed, "${event} changed something")
+        Assert.equal(after.secret, "")
+        Assert.equal(after.dialog, App.Live.Tab.NoDialog)
+      end
+      Assert.falsy(world.bob.serverAdmin?)
+      Assert.truthy(world.ada.serverAdmin?)
+      Assert.truthy(Authentication.signIn("eve@example.com", PHRASE).ok?)
+      Assert.falsy(changed?(configured(world, world.bob, "anyone", "anyone")))
+      Assert.equal(visit("", "/register").code, 403)
+    end
+  end
+
+  it("has no page of its own any more") do
     with Harmat.Connection = fresh() do
       administered
-      let found = text(visit(sessionOf("ada@example.com"), "/admin?q=BOB"))
-      Assert.truthy(found.contains?("bob@example.com"))
-      Assert.falsy(found.contains?("eve@example.com"))
+      let ada = sessionOf("ada@example.com")
+      Assert.equal(visit(ada, "/admin").code, 404)
+      Assert.equal(visit(ada, "/admin/settings").code, 404)
+    end
+  end
+
+  it("stays open in another organization, and closes for the conversation") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let people = Tab { ...world.acme, section: PeopleSection }
+      let (other, _) = stepped(world, world.ada, people, [("event", "organization-switch"), ("id", world.other.organization.as(String))])
+      Assert.equal(other.section, PeopleSection)
+      Assert.truthy(shown(world, world.ada, other).contains?("Role for Mallory"))
+      let (closed, _) = stepped(world, world.ada, people, [("event", "administration-close")])
+      Assert.equal(closed, world.acme)
+      let (chat, _) = stepped(world, world.ada, people, [("event", "direct-open"), ("user", world.bob.id.as(String))])
+      Assert.equal(chat.section, NoSection)
+    end
+  end
+
+  it("does not mark the conversation behind it as read") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let people = Tab { ...world.acme, section: PeopleSection }
+      shown(world, world.ada, world.acme)
+      stepped(world, world.bob, world.acme, [("event", "message-send"), ("body", "are you there?")])
+      Assert.truthy(shown(world, world.ada, people).contains?("aria-label=\"1 unread\""))
+      shown(world, world.ada, world.acme)
+      Assert.falsy(shown(world, world.ada, people).contains?("aria-label=\"1 unread\""))
+    end
+  end
+
+  it("lists the channels with who manages them, and counts the private ones it cannot show") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let (random, _) = stepped(world, world.bob, world.acme, [("event", "channel-create"), ("title", "random"), ("access", "public")])
+      stepped(world, world.bob, world.acme, [("event", "channel-create"), ("title", "hush"), ("access", "private")])
+      let page = shown(world, world.ada, Tab { ...world.acme, section: ChannelsSection })
+      Assert.truthy(page.contains?("Managed by Bob"))
+      Assert.truthy(page.contains?("There is 1 private channel you are not in"))
+      Assert.falsy(page.contains?("hush"))
+      let (settings, _) = stepped(world, world.ada, Tab { ...world.acme, section: ChannelsSection }, [("event", "channel-settings"), ("id", random.conversation.as(String))])
+      Assert.equal(settings, Tab { ...random, view: App.Live.Tab.SettingsView })
+    end
+  end
+
+  it("finds accounts by name or email") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let (found, _) = stepped(world, world.ada, Tab { ...world.acme, section: AccountsSection }, [("event", "administration-search"), ("q", "BOB")])
+      let page = shown(world, world.ada, found)
+      Assert.truthy(page.contains?("bob@example.com"))
+      Assert.falsy(page.contains?("eve@example.com"))
+    end
+  end
+
+  it("changes somebody's profile, but for what a directory keeps") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let (editing, _) = done(world, world.ada, "account-edit", world.bob.id)
+      Assert.truthy(shown(world, world.ada, editing).contains?("Edit the profile of Bob"))
+      let fields = [("event", "account-update"), ("user", world.bob.id.as(String)), ("name", "Robert"), ("title", "Engineer")]
+      let (saved, changed) = stepped(world, world.ada, editing, fields)
+      Assert.truthy(changed)
+      Assert.equal(saved.dialog, App.Live.Tab.NoDialog)
+      Assert.equal(saved.section, AccountsSection)
+      let Ok(Just(bob)) = DB.Repositories.Users.find(world.bob.id)
+      Assert.equal((bob.name, bob.title, bob.email), ("Robert", "Engineer", "bob@example.com"))
+      let Ok(Just(ada)) = DB.Repositories.Users.find(world.ada.id)
+      Assert.equal(ada.name, "Ada")
+
+      let (unnamed, _) = stepped(world, world.ada, editing, [("event", "account-update"), ("user", world.bob.id.as(String)), ("name", "")])
+      Assert.equal(unnamed.dialog, App.Live.Tab.AccountDialog)
+      Assert.truthy(unnamed.dialogProblem.contains?("Name cannot be empty"))
+      let bot = made(world, "helper")
+      Assert.falsy(changed?(stepped(world, world.ada, editing, [("event", "account-update"), ("user", bot.id.as(String)), ("name", "Robot")])))
     end
   end
 
   it("suspends somebody, who is signed out and stays out until restored") do
     with Harmat.Connection = fresh() do
       let world = administered
-      let ada = sessionOf("ada@example.com")
       let bob = sessionOf("bob@example.com")
       Assert.equal(visit(bob, "/").code, 200)
 
-      let suspended = act(ada, "/admin/accounts/${world.bob.id}/suspend")
-      Assert.equal(suspended.outgoing.get("Location"), Just("/admin#${world.bob.id}"))
+      let (suspended, changed) = done(world, world.ada, "account-suspend", world.bob.id)
+      Assert.truthy(changed)
+      Assert.equal(suspended.notice, "Bob is suspended.")
       Assert.equal(visit(bob, "/").outgoing.get("Location"), Just("/signin"))
       Assert.equal(Authentication.signIn("bob@example.com", PHRASE), Error([Authentication.SUSPENDED]))
       Assert.equal(Authentication.signIn("bob@example.com", "not this one"), Error([Authentication.REFUSED]))
 
-      act(ada, "/admin/accounts/${world.bob.id}/restore")
+      done(world, world.ada, "account-restore", world.bob.id)
       Assert.equal(visit(sessionOf("bob@example.com"), "/").code, 200)
     end
   end
@@ -86,13 +245,12 @@ describe("The administration") do
   it("keeps a suspended person's bots out with them") do
     with Harmat.Connection = fresh() do
       let world = administered
-      let ada = sessionOf("ada@example.com")
-      let Ok((_, token)) = world.bob.buildBot("".as(App.Models.Organization.OrganizationId), "helper")
+      let Ok((_, token)) = world.bob.buildBot(NOWHERE, "helper")
       let known? = { App.Services.Bots.bearer(Just("Bearer ${token}")).set? }
       Assert.truthy(known?())
-      act(ada, "/admin/accounts/${world.bob.id}/suspend")
+      done(world, world.ada, "account-suspend", world.bob.id)
       Assert.falsy(known?())
-      act(ada, "/admin/accounts/${world.bob.id}/restore")
+      done(world, world.ada, "account-restore", world.bob.id)
       Assert.truthy(known?())
     end
   end
@@ -100,7 +258,7 @@ describe("The administration") do
   it("is never shown inside another site, and runs no script but its own") do
     with Harmat.Connection = fresh() do
       administered
-      let page = visit(sessionOf("ada@example.com"), "/admin")
+      let page = visit(sessionOf("ada@example.com"), "/")
       Assert.truthy(page.outgoing.get("Content-Security-Policy").or("").contains?("script-src 'self'"))
       Assert.equal(page.outgoing.get("X-Frame-Options"), Just("DENY"))
       Assert.equal(page.outgoing.get("Referrer-Policy"), Just("same-origin"))
@@ -108,50 +266,60 @@ describe("The administration") do
   end
 
   it("shows names as text, whatever is in them") do
-    let evil = "<script>alert(1)</script>\"'><img src=x>"
-    let person = Admin.Person { key: "u1", caption: evil, mail: evil, places: evil }
-    let bot = Admin.Bot { key: "b1", caption: evil, owner: evil, places: evil }
-    let pages = [
-      Admin.people(evil, evil, [person], Admin.Outcome { problem: evil, secret: evil, secretFor: evil }),
-      Admin.bots(evil, [bot], Admin.Outcome { notice: evil }),
-      App.Views.Auth.join("/join/x", evil, evil, [evil])
-    ].join("")
-    Assert.falsy(pages.contains?("<script>"))
-    Assert.falsy(pages.contains?("<img"))
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let evil = "<script>alert(1)</script>\"'><img src=x>"
+      let Ok(_) = User { ...world.bob, name: evil }.save
+      made(world, evil)
+      let Ok((shared, _)) = world.ada.buildBot(world.acme.organization, evil)
+      let Ok(_) = DB.Repositories.Memberships.add(world.acme.organization, shared.id)
+      stepped(world, world.bob, world.acme, [("event", "channel-create"), ("title", "random"), ("access", "public")])
+      stepped(world, world.ada, world.acme, [("event", "team-create"), ("name", evil.take(40)), ("handle", "evil")])
+      let sections = [PeopleSection, TeamsSection, ChannelsSection, BotsSection, AccountsSection, ServerBotsSection, SettingsSection]
+      let pages = sections.map { |section| shown(world, world.ada, Tab { ...world.acme, section: section, sought: "", secret: evil, secretFor: evil }) }
+      let editing = Tab { ...world.acme, section: AccountsSection, dialog: App.Live.Tab.AccountDialog, account: world.bob.id }
+      let searched = Tab { ...world.acme, section: AccountsSection, sought: evil }
+      let whole = (pages + [shown(world, world.ada, editing), shown(world, world.ada, searched), App.Views.Auth.join("/join/x", evil, evil, [evil])]).join("")
+      Assert.falsy(whole.contains?("<script>alert"))
+      Assert.falsy(whole.contains?("<img src=x"))
+    end
   end
 
   it("gives somebody a new password, shown once") do
     with Harmat.Connection = fresh() do
       let world = administered
       let bob = sessionOf("bob@example.com")
-      let reset = act(sessionOf("ada@example.com"), "/admin/accounts/${world.bob.id}/password")
-      let password = between(text(reset), "<code>", "</code>")
+      let (reset, _) = done(world, world.ada, "account-password", world.bob.id)
+      let password = between(shown(world, world.ada, reset), "<code>", "</code>")
       Assert.equal(password.count, 16)
+      Assert.equal(reset.secretFor, "The new password of Bob")
       Assert.truthy(visit(bob, "/").outgoing.get("Location").set?)
       Assert.truthy(Authentication.signIn("bob@example.com", PHRASE).error?)
       Assert.truthy(Authentication.signIn("bob@example.com", password).ok?)
+      let (after, _) = stepped(world, world.ada, reset, [("event", "administration-open"), ("section", "accounts")])
+      Assert.equal(after.secret, "")
     end
   end
 
   it("makes administrators and takes it back, but never from oneself") do
     with Harmat.Connection = fresh() do
       let world = administered
-      let ada = sessionOf("ada@example.com")
-      act(ada, "/admin/accounts/${world.bob.id}/promote")
+      done(world, world.ada, "account-promote", world.bob.id)
       Assert.truthy(world.bob.serverAdmin?)
-      act(ada, "/admin/accounts/${world.bob.id}/demote")
+      done(world, world.ada, "account-demote", world.bob.id)
       Assert.falsy(world.bob.serverAdmin?)
 
-      Assert.equal(act(ada, "/admin/accounts/${world.ada.id}/demote").code, 422)
-      Assert.equal(act(ada, "/admin/accounts/${world.ada.id}/suspend").code, 422)
+      ["account-demote", "account-suspend", "account-password"].each do |event|
+        let (refused, changed) = done(world, world.ada, event, world.ada.id)
+        Assert.falsy(changed)
+        Assert.truthy(refused.failure.contains?("your own account"))
+      end
       Assert.truthy(world.ada.serverAdmin?)
-      Assert.equal(visit(ada, "/admin").code, 200)
     end
   end
 
   it("takes the first account from anyone, and the next by invitation only") do
     with Harmat.Connection = fresh() do
-      let form = { |name: String| "name=${name}&email=${name}%40example.com&password=correct+horse&password_confirmation=correct+horse" }
       Assert.equal(visit("", "/register").code, 200)
       Assert.equal(submit("", "/register", form("ada")).code, 303)
       Assert.equal(visit("", "/register").code, 403)
@@ -162,26 +330,22 @@ describe("The administration") do
   it("leaves registration to invitations, or opens it to anyone") do
     with Harmat.Connection = fresh() do
       let world = administered
-      let ada = sessionOf("ada@example.com")
-      let form = "name=Zed&email=zed%40example.com&password=correct+horse&password_confirmation=correct+horse"
-      let anyone = "registration=anyone&organizations=restricted"
-      Assert.equal(submit(sessionOf("bob@example.com"), "/admin/settings", anyone).code, 404)
       Assert.equal(visit("", "/register").code, 403)
-      Assert.equal(submit("", "/register", form).code, 403)
+      Assert.equal(submit("", "/register", form("zed")).code, 403)
       Assert.falsy(text(visit("", "/signin")).contains?("/register"))
       Assert.equal(DB.Repositories.Users.credentials("zed@example.com"), Ok(None))
 
       # A link still lets its holder in.
       let Ok(_) = DB.Repositories.Invitations.create(world.acme.organization, world.ada.id)
       let Just(invitation) = App.Services.Invitations.currentFor(world.acme.organization)
-      Assert.equal(submit("", "/join/${invitation.token}", form).code, 303)
+      Assert.equal(submit("", "/join/${invitation.token}", form("zed")).code, 303)
 
-      Assert.equal(submit(ada, "/admin/settings", "registration=anyone&organizations=perhaps").code, 422)
+      Assert.falsy(changed?(configured(world, world.ada, "anyone", "perhaps")))
       Assert.equal(visit("", "/register").code, 403)
-      Assert.equal(submit(ada, "/admin/settings", anyone).code, 200)
+      Assert.truthy(changed?(configured(world, world.ada, "anyone", "restricted")))
       Assert.equal(visit("", "/register").code, 200)
       Assert.truthy(text(visit("", "/signin")).contains?("/register"))
-      submit(ada, "/admin/settings", "registration=restricted&organizations=anyone")
+      configured(world, world.ada, "restricted", "anyone")
       Assert.equal(visit("", "/register").code, 403)
       Assert.truthy(world.bob.canCreateOrganization?)
     end
@@ -190,25 +354,25 @@ describe("The administration") do
   it("suspends a bot, renews its token and deletes it") do
     with Harmat.Connection = fresh() do
       let world = administered
-      let ada = sessionOf("ada@example.com")
-      let Ok((bot, token)) = world.bob.buildBot("".as(App.Models.Organization.OrganizationId), "helper")
+      let Ok((bot, token)) = world.bob.buildBot(NOWHERE, "helper")
       let known? = { |spoken: String| App.Services.Bots.bearer(Just("Bearer ${spoken}")).set? }
-      Assert.truthy(text(visit(ada, "/admin/bots")).contains?("Belongs to Bob"))
+      let everyBot = Tab { ...world.acme, section: ServerBotsSection }
+      Assert.truthy(shown(world, world.ada, everyBot).contains?("Belongs to Bob"))
 
-      act(ada, "/admin/accounts/${bot.id}/suspend")
+      done(world, world.ada, "account-suspend", bot.id)
       Assert.falsy(known?(token))
-      act(ada, "/admin/accounts/${bot.id}/restore")
+      done(world, world.ada, "account-restore", bot.id)
       Assert.truthy(known?(token))
 
-      let renewed = between(text(act(ada, "/admin/bots/${bot.id}/token")), "<code>", "</code>")
+      let (renewed, _) = done(world, world.ada, "account-token", bot.id)
       Assert.falsy(known?(token))
-      Assert.truthy(known?(renewed))
+      Assert.truthy(known?(renewed.secret))
       # A person is not a bot to delete.
-      Assert.equal(act(ada, "/admin/bots/${world.bob.id}/remove").code, 422)
+      Assert.falsy(changed?(done(world, world.ada, "account-remove", world.bob.id)))
 
-      act(ada, "/admin/bots/${bot.id}/remove")
-      Assert.falsy(known?(renewed))
-      Assert.falsy(text(visit(ada, "/admin/bots")).contains?("helper"))
+      done(world, world.ada, "account-remove", bot.id)
+      Assert.falsy(known?(renewed.secret))
+      Assert.falsy(shown(world, world.ada, everyBot).contains?("helper"))
     end
   end
 end
@@ -247,11 +411,12 @@ end
 describe("The first server administrator") do
   it("is whoever registers first, and nobody after them") do
     with Harmat.Connection = fresh() do
-      let form = { |name: String| "name=${name}&email=${name}%40example.com&password=correct+horse&password_confirmation=correct+horse" }
       Assert.equal(submit("", "/register", form("ada")).code, 303)
       let session = Authentication.signIn("ada@example.com", "correct horse").or("")
-      Assert.equal(visit(session, "/admin").code, 200)
-      Assert.truthy(text(visit(session, "/")).contains?("href=\"/admin\""))
+      let Just(ada) = Authentication.current(Just(session))
+      Assert.truthy(ada.serverAdmin?)
+      # Before there is an organization, there is nothing to administer.
+      Assert.falsy(text(visit(session, "/")).contains?("administration-open"))
 
       let zed = registered("Zed", "zed@example.com")
       Assert.falsy(zed.serverAdmin?)
@@ -321,16 +486,16 @@ describe("A bot that is connected") do
   it("is cut off when it is suspended, given a new token or deleted, or its owner is suspended") do
     with Harmat.Connection = fresh() do
       let world = administered
-      let ada = sessionOf("ada@example.com")
       let events = Process.spawn(App.Live.Events.Bus {})
       let slick = Config.Routes.connect(Process.spawn(Metro.Live.Hub.Hub {}), events, world.statuses, [])
       let Ok(anyPort) = Net.Port.from(0)
       let Ok(server) = Net.HTTP.Server.start(Net.Socket.TCP.Endpoint.loopback(anyPort), slick.httpRouter)
       let port = Net.HTTP.Server.localAddress(server).port.value
-      let send = { |address: String| slick.call(build("POST", address, HERE + [("Cookie", "slick_session=${ada}")], "")).code }
-      let none = "".as(App.Models.Organization.OrganizationId)
+      let send = { |by: User, event: String, field: String, id: UserId|
+        App.Live.Chat.handled(Config.Live.routes([]), events, world.statuses, by, world.acme, [("event", Just(event)), (field, Just(id.as(String)))])
+      }
       let bots = ["suspended", "renewed", "deleted", "rotated", "last"].map do |name|
-        let Ok((bot, token)) = world.bob.buildBot(none, name)
+        let Ok((bot, token)) = world.bob.buildBot(NOWHERE, name)
         let Ok(socket) = WebSocket.connect("ws://127.0.0.1:${port}/api/events?token=${token}")
         # Told where it stands, so it has its seat.
         let Ok(TextMessage(_)) = socket.receiveMessage(Just(5.second))
@@ -338,20 +503,19 @@ describe("A bot that is connected") do
       end
       let [(suspended, first), (renewed, second), (deleted, third), (rotated, fourth), (_, fifth)] = bots
 
-      Assert.equal(send("/admin/accounts/${suspended.id}/suspend"), 303)
+      send(world.ada, "account-suspend", "user", suspended.id)
       Assert.truthy(closes?(first))
-      Assert.equal(send("/admin/bots/${renewed.id}/token"), 200)
+      send(world.ada, "account-token", "user", renewed.id)
       Assert.truthy(closes?(second))
-      Assert.equal(send("/admin/bots/${deleted.id}/remove"), 303)
+      send(world.ada, "account-remove", "user", deleted.id)
       Assert.truthy(closes?(third))
 
-      # From the chat, by its owner.
-      let fields = [("event", Just("bot-rotate")), ("id", Just(rotated.id.as(String)))]
-      App.Live.Chat.handled(Config.Live.routes([]), events, world.statuses, world.bob, world.acme, fields)
+      # By its owner.
+      send(world.bob, "bot-rotate", "id", rotated.id)
       Assert.truthy(closes?(fourth))
 
       Assert.falsy(fifth.closed?)
-      Assert.equal(send("/admin/accounts/${world.bob.id}/suspend"), 303)
+      send(world.ada, "account-suspend", "user", world.bob.id)
       Assert.truthy(closes?(fifth))
       let Ok(_) = Net.HTTP.Server.stop(server)
     end

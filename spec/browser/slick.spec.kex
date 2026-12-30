@@ -78,15 +78,17 @@ foul makeAdministrator(fixture: BrowserFixture, email: String) -> Void do
   end
 end
 
-# Opens /admin from the menu under one's name.
-foul openAdministration(page: Shakespeare.Page) -> Void or! String do
+# Opens a section of the administration, from the menu under one's name.
+foul openAdministration(page: Shakespeare.Page, section: String) -> Void or! String do
   page.locator("#account summary").click().try
-  page.locator("#account a[href='/admin']").click().try
-  Shakespeare.expect(page.locator(".accounts")).toBeVisible()
+  page.locator("#account button[data-event='administration-open']").click().try
+  Shakespeare.expect(page.locator(".administration")).toBeVisible()
+  page.locator(".admin-tabs button[data-section='${section}']").click().try
+  Shakespeare.expect(page.locator(".admin-tabs button[data-section='${section}'][aria-current]")).toHaveCount(1)
   Ok(())
 end
 
-# Finds one account in /admin, so that its buttons are the only ones.
+# Finds one account, so that its buttons are the only ones.
 foul findAccount(page: Shakespeare.Page, email: String) -> Void or! String do
   page.locator("input[name=q]").fill(email).try
   page.locator(".admin-search button").click().try
@@ -400,15 +402,15 @@ describe("Slick in a browser, organizing") do
         page.locator(".rail button[title='Acme Corp']").click().try
         page.getByRole("button", "Manage people").click().try
         page.locator("#invite-email").fill("nobody@example.com").try
-        page.getByRole("button", "Invite").click().try
-        Shakespeare.expect(page.locator(".manage-people .problem")).toHaveText("Nobody has registered with nobody@example.com. They need an account first.")
+        page.locator(".people-invite button").click().try
+        Shakespeare.expect(page.locator(".failure")).toHaveText("Nobody has registered with nobody@example.com. They need an account first.")
         page.locator("#invite-email").fill("mal@example.com").try
-        page.getByRole("button", "Invite").click().try
+        page.locator(".people-invite button").click().try
         Shakespeare.expect(page.locator(".notice")).toHaveText("Mallory is now in Acme Corp.")
-        Shakespeare.expect(page.locator(".manage-people .managed-people")).toContainText("Mallory")
+        Shakespeare.expect(page.locator(".managed-people")).toContainText("Mallory")
         page.locator("#invite-email").fill("mal@example.com").try
-        page.getByRole("button", "Invite").click().try
-        Shakespeare.expect(page.locator(".manage-people .problem")).toHaveText("Mallory is already in Acme Corp.")
+        page.locator(".people-invite button").click().try
+        Shakespeare.expect(page.locator(".failure")).toHaveText("Mallory is already in Acme Corp.")
         Ok(())
       end
     end
@@ -436,7 +438,7 @@ describe("Slick in a browser, organizing") do
         zed.locator("input[name=password_confirmation]").fill(PASSWORD).try
         zed.locator("form.credentials button[type=submit]").click().try
         Shakespeare.expect(zed.locator(".workspace[data-live-path='/acmecorp/channels/general']")).toHaveCount(1)
-        Shakespeare.expect(ada.locator(".manage-people .managed-people")).toContainText("Zed")
+        Shakespeare.expect(ada.locator(".managed-people")).toContainText("Zed")
         zed.close
         Ok(())
       end
@@ -472,9 +474,9 @@ describe("Slick in a browser, administering the server") do
         let bob = ada.newPage().try
         signIn(bob, fixture.base, "bob@example.com").try
         signIn(ada, fixture.base, "ada@example.com").try
-        openAdministration(ada).try
+        openAdministration(ada, "accounts").try
         findAccount(ada, "bob@example.com").try
-        ada.locator("form[action$='/suspend'] button").click().try
+        ada.locator("button[data-event='account-suspend']").click().try
         Shakespeare.expect(ada.locator(".account").withText("bob@example.com")).toContainText("Suspended")
         Shakespeare.expect(bob.locator(".welcome")).toContainText("You are signed out")
         bob.close
@@ -490,7 +492,7 @@ describe("Slick in a browser, administering the server") do
         let bob = ada.newPage().try
         signIn(bob, fixture.base, "bob@example.com").try
         signIn(ada, fixture.base, "ada@example.com").try
-        openAdministration(ada).try
+        openAdministration(ada, "accounts").try
         findAccount(ada, "bob@example.com").try
         ada.getByRole("button", "Reset password").click().try
         Shakespeare.expect(ada.locator(".secret")).toContainText("The new password of Bob")
@@ -529,21 +531,20 @@ describe("Slick in a browser, administering the server") do
         Shakespeare.expect(guest.locator("main")).toContainText("Registration is closed")
 
         signIn(ada, fixture.base, "ada@example.com").try
-        openAdministration(ada).try
-        ada.locator(".admin-tabs a[href='/admin/settings']").click().try
+        openAdministration(ada, "settings").try
         ada.locator("input[name=registration][value=anyone]").click().try
         ada.getByRole("button", "Save").click().try
-        Shakespeare.expect(ada.locator(".notice")).toHaveText("Saved.")
+        Shakespeare.expect(ada.locator(".notice")).toHaveText("Settings saved.")
         Shakespeare.expect(ada.locator("input[name=registration][value=anyone]:checked")).toHaveCount(1)
         guest.goto("${fixture.base}/register").try
         Shakespeare.expect(guest.locator("input[name=password_confirmation]")).toBeVisible()
 
-        # A fresh page, so that "Saved." can only be of the next change.
-        ada.locator(".admin-tabs a[href='/admin/settings']").click().try
+        # Opened again, so that the notice can only be of the next change.
+        ada.locator(".admin-tabs button[data-section='settings']").click().try
         Shakespeare.expect(ada.locator(".notice")).toHaveCount(0)
         ada.locator("input[name=registration][value=restricted]").click().try
         ada.getByRole("button", "Save").click().try
-        Shakespeare.expect(ada.locator(".notice")).toHaveText("Saved.")
+        Shakespeare.expect(ada.locator(".notice")).toHaveText("Settings saved.")
         Shakespeare.expect(ada.locator("input[name=registration][value=restricted]:checked")).toHaveCount(1)
         guest.goto("${fixture.base}/signin").try
         Shakespeare.expect(guest.locator("form.credentials")).toBeVisible()

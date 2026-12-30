@@ -1,0 +1,180 @@
+# Administration, in place of the conversation: its tabs, and the section
+# that is open. App.Live.Administration says who sees which.
+module App.Views.Chat.Administration
+
+using App.Live.Tab, only: [
+  Tab, Section, NoSection, PeopleSection, TeamsSection, ChannelsSection,
+  BotsSection, AccountsSection, ServerBotsSection, SettingsSection
+]
+using App.Models.Grant, as: Grant
+using App.Models.User, only: [User]
+using App.Views.Chat.Bots, only: [robots]
+using App.Views.Chat.Names, only: [channelName, dated]
+using App.Views.Chat.Page, only: [Account, Holding, Machine, Sidebar]
+
+# One tab of the administration.
+record Door do
+  key : String
+  caption : String
+  current? : Bool = false
+end
+
+# Somebody in the organization.
+record Colleague do
+  key : String
+  caption : String
+  mail : String
+  initial : String
+  tint : String
+  # Their role in the organization, as the one of these that is true.
+  member? : Bool = false
+  admin? : Bool = false
+  readOnly? : Bool = false
+end
+
+# A team or a channel: what it is, and the event its button sends.
+record Item do
+  key : String
+  caption : String
+  tag : String = ""
+  hint : String = ""
+  more : String = ""
+  action : String
+  label : String
+end
+
+let framePartial = Template.html(Kex.embed("_administration.html.ket"))
+let peoplePartial = Template.html(Kex.embed("_admin_people.html.ket"))
+let invitationPartial = Template.html(Kex.embed("_invitation.html.ket"))
+let colleaguePartial = Template.html(Kex.embed("_colleague.html.ket"))
+let itemsPartial = Template.html(Kex.embed("_admin_items.html.ket"))
+let botsPartial = Template.html(Kex.embed("_admin_bots.html.ket"))
+let accountsPartial = Template.html(Kex.embed("_admin_accounts.html.ket"))
+let machinesPartial = Template.html(Kex.embed("_admin_machines.html.ket"))
+let settingsPartial = Template.html(Kex.embed("_admin_settings.html.ket"))
+
+# The section a tab has open, under the tabs this person may go to.
+let pane(tab: Tab, me: User, sidebar: Sidebar) -> String do
+  let doors = { |pairs: [(Section, String, String)]| pairs.map { |section, key, caption| Door { key: key, caption: caption, current?: section == tab.section } } }
+  let own = doors([
+    (PeopleSection, "people", "People"),
+    (TeamsSection, "teams", "Teams"),
+    (ChannelsSection, "channels", "Channels"),
+    (BotsSection, "bots", "Bots")
+  ])
+  let server = doors([
+    (AccountsSection, "accounts", "Accounts"),
+    (ServerBotsSection, "server-bots", "All bots"),
+    (SettingsSection, "settings", "Settings")
+  ])
+  # While a dialog is open over it, a secret is the dialog's to show.
+  let secret = tab.dialog == App.Live.Tab.NoDialog then tab.secret else ""
+  framePartial(
+    sidebar.organization.name,
+    own,
+    sidebar.serverAdmin? then server else [],
+    secret,
+    tab.section == BotsSection then "The token for ${tab.secretFor}" else tab.secretFor,
+    content(tab.section, tab, me, sidebar)
+  )
+end
+
+private do
+  content : Section -> Tab -> User -> Sidebar -> String
+  let content(PeopleSection, tab, me, sidebar) do
+    let others = sidebar.people.filter { |person| !person.bot? && person.id != me.id && sidebar.roles.get(person.id).set? }
+    let rows = others.map { |person| colleaguePartial(colleague(person, sidebar)) }
+    let counted = others.count == 1 then "1 other person" else "${others.count} other people"
+    peoplePartial(sidebar.organization.name, rows.join("\n"), counted, invitation(sidebar))
+  end
+
+  let content(TeamsSection, tab, me, sidebar) do
+    let teams = sidebar.teams.map do |team|
+      Item {
+        key: team.id.as(String),
+        caption: "@${team.handle}",
+        tag: team.managed? then "Synced" else "",
+        hint: team.name,
+        more: team.members.count == 1 then "1 member" else "${team.members.count} members",
+        action: "team-open",
+        label: "Manage"
+      }
+    end
+    itemsPartial(teams, "team", "New team", "There are no teams yet. A team is mentioned all at once, and can own channels.", "")
+  end
+
+  let content(ChannelsSection, tab, me, sidebar) do
+    let hidden = sidebar.board.hidden
+    let note = match hidden do
+      0 => ""
+      1 => "There is 1 private channel you are not in. Its managers look after it."
+      _ => "There are ${hidden} private channels you are not in. Their managers look after them."
+    end
+    itemsPartial(sidebar.board.holdings.map { |holding| item(holding, sidebar) }, "channel", "New channel", "There are no channels.", note)
+  end
+
+  let content(BotsSection, tab, me, sidebar) do
+    botsPartial(sidebar.organization.name, robots(sidebar))
+  end
+
+  let content(AccountsSection, tab, me, sidebar) = accountsPartial(tab.sought, sidebar.board.accounts)
+  let content(ServerBotsSection, tab, me, sidebar) = machinesPartial(sidebar.board.machines)
+  let content(SettingsSection, tab, me, sidebar) do
+    settingsPartial(sidebar.board.registration?, sidebar.board.organizations?)
+  end
+  let content(NoSection, tab, me, sidebar) = ""
+
+  let colleague(person: User, sidebar: Sidebar) -> Colleague do
+    let role = sidebar.roles.get(person.id).or(Grant.Member)
+    Colleague {
+      key: person.id.as(String),
+      caption: person.shown,
+      mail: person.email,
+      initial: person.shown.take(1).upperCase,
+      tint: "${BEAM.erlang.phash2(person.id, 8)}",
+      member?: role == Grant.Member,
+      admin?: role == Grant.Admin,
+      readOnly?: role == Grant.ReadOnly
+    }
+  end
+
+  # A channel: who can read it, the team that owns it and who manages it.
+  let item(holding: Holding, sidebar: Sidebar) -> Item do
+    let channel = holding.channel
+    let team = sidebar.teams.find { |each| each.id == channel.teamId }.map { |each| "Owned by @${each.handle}" }.or("")
+    let managers = sidebar.people
+      .filter { |person| holding.managers.contains?(person.id) }
+      .map(&.shown)
+      .join(", ")
+    Item {
+      key: channel.id.as(String),
+      caption: channelName(channel),
+      tag: channel.public? then "" else "Private",
+      hint: managers.empty? then "Managed by the organization's administrators" else "Managed by ${managers}",
+      more: team,
+      action: "channel-settings",
+      label: "Settings"
+    }
+  end
+
+  # The link into the organization, in a message ready to be sent. The page
+  # puts its own address before the path (`Invitation`, in app.js).
+  let invitation(sidebar: Sidebar) -> String do
+    let name = sidebar.organization.name
+    match sidebar.invitation do
+      None => invitationPartial(name, "", "")
+      Just(open) => do
+        let path = Config.RoutePaths.invitation.filled({"token": open.token})
+        let message = [
+          "You are invited to ${name} on Slick.",
+          "",
+          "Open this link to make an account and join:",
+          path,
+          "",
+          "It works until ${dated(open.expiresAt)} UTC."
+        ].join("\n")
+        invitationPartial(name, path, message)
+      end
+    end
+  end
+end

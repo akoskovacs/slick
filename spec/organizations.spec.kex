@@ -127,7 +127,7 @@ describe("App.Live.Organizations, adding people") do
       with Harmat.Connection = FailingDirectory { store: connection } do
         let (failed, changed) = App.Live.Organizations.invite(world.ada, world.acme, "zed@example.com")
         Assert.falsy(changed)
-        Assert.equal(failed.dialogProblem, "directory unavailable")
+        Assert.equal(failed.failure, "directory unavailable")
       end
     end
   end
@@ -148,12 +148,12 @@ describe("App.Live.Organizations, adding people") do
       let world = populated()
       registered("Zed", "zed@example.com")
       let (unknown, _) = stepped(world, world.ada, world.acme, [("event", "invite-send"), ("email", "nobody@example.com")])
-      Assert.truthy(unknown.dialogProblem.contains?("Nobody has registered"))
+      Assert.truthy(unknown.failure.contains?("Nobody has registered"))
       let (twice, _) = stepped(world, world.ada, world.acme, [("event", "invite-send"), ("email", "eve@example.com")])
-      Assert.truthy(twice.dialogProblem.contains?("already in"))
+      Assert.truthy(twice.failure.contains?("already in"))
       let (bobTries, bobAdded) = stepped(world, world.bob, Tab {}, [("event", "invite-send"), ("email", "zed@example.com")])
       Assert.falsy(bobAdded)
-      Assert.truthy(bobTries.dialogProblem.contains?("Only an administrator of Acme Corp"))
+      Assert.truthy(bobTries.failure.contains?("Only an administrator of Acme Corp"))
     end
   end
 end

@@ -42,6 +42,14 @@ foul open(user, tab, id) do
   end
 end
 
+# Shows the settings of a channel, from the administration.
+foul openSettings(user: User, tab: Tab, id: ConversationId) -> Outcome do
+  match user.visible(tab.organization, id) do
+    Just(channel) => unchanged(Tab { ...at(channel.organizationId, channel.id), view: App.Live.Tab.SettingsView })
+    None          => unchanged(tab)
+  end
+end
+
 # Opens the private chat with another person of the organization, starting
 # it if need be — or with themselves: a place of their own, where nobody
 # else looks, to keep notes in and try Slick out.
@@ -250,6 +258,7 @@ foul on("channel-create", event) do
   end
 end
 foul on("channel-add", event) = addPeople(event.user, event.tab, event.picked("person").map { |id| id.as(UserId) })
+foul on("channel-settings", event) = openSettings(event.user, event.tab, event.given("id").as(ConversationId))
 foul on("channel-appoint", event) = appoint(event.user, event.tab, event.given("person").as(UserId))
 foul on("channel-dismiss", event) = dismiss(event.user, event.tab, event.given("user").as(UserId))
 foul on("channel-configure", event) do

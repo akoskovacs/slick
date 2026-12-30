@@ -112,7 +112,7 @@ Notes and deliberate choices:
 
 - **"manage a conversation"** and **"manage the organization"** are the two
   new powers. Today any member has both; after this, only admins do.
-- **"set"** is a setting at `/admin/settings`. Out of the box only a server
+- **"set"** is a setting, in the administration of the server. Out of the box only a server
   admin creates organizations and only an invitation link makes an account,
   but for the first of each on a new server.
 - The **first server admin** is whoever registers first. A server without
@@ -120,7 +120,7 @@ Notes and deliberate choices:
   still administers it.
 - A **channel** is in an organization, and may be owned by one team of it.
   Its creator manages it, and chooses who else does under its settings; so
-  do the organization's admins. Owning it gives a team's members a part in
+  do the organization's admins, for every channel they can read. Owning it gives a team's members a part in
   it, not its management. `#general` is managed by
   the organization's admins alone.
 - **Teams** can own private channels, so who is in one is an admin's to say.

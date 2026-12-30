@@ -28,8 +28,8 @@ using Metro.Live.Presence, only: [Note]
 # the channels and group chats this person may read. `online` are the ids
 # of the people with a tab open.
 #
-# `bots` are the ones this person may look after here — the organization's
-# and their own — and only asked for while their dialog is open;
+# `bots` are this person's own while their dialog is open, and the
+# organization's while its administration is open at them;
 # `operators` the ids of each one's operators, by its id.
 #
 # `drafts` are what this person has written and not sent, anywhere, and
@@ -55,6 +55,52 @@ record Sidebar do
   serverAdmin? : Bool = false
   # Whether they may create an organization.
   founder? : Bool = false
+  # What the section of the administration that is open lists.
+  board : Board = Board {}
+end
+
+# What the open section of the administration lists (App.Live.Administration).
+# `holdings` are the channels this person may read and `hidden` how many they
+# may not; `editing` is whose profile is being changed.
+record Board do
+  holdings : [Holding] = []
+  hidden : Integer = 0
+  accounts : [Account] = []
+  editing : User? = None
+  machines : [Machine] = []
+  # Whether anyone may make an account, and create an organization.
+  registration? : Bool = false
+  organizations? : Bool = false
+end
+
+# A channel, and who manages it by name.
+record Holding do
+  channel : Conversation
+  managers : [UserId] = []
+end
+
+# A person's account on the server.
+record Account do
+  key : String
+  caption : String
+  mail : String
+  # The organizations they are in, in words.
+  places : String = ""
+  me? : Bool = false
+  administrator? : Bool = false
+  # Whether the role is theirs to lose, and not one a team gives them.
+  removable? : Bool = false
+  suspended? : Bool = false
+end
+
+# A bot on the server.
+record Machine do
+  key : String
+  caption : String
+  # Whose it is: a person's or an organization's name.
+  owner : String
+  places : String = ""
+  suspended? : Bool = false
 end
 
 # The conversation a tab shows, and what is beside it; `Pane {}` when it

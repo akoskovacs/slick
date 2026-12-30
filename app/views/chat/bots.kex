@@ -1,0 +1,53 @@
+# The bots somebody looks after: their own in the dialog, and an
+# organization's in its administration.
+module App.Views.Chat.Bots
+
+using App.Views.Chat.Page, only: [Sidebar]
+
+# One of the bots.
+record Robot do
+  key : String
+  caption : String
+  # Whether it is in the organization the tab is in, and what that is called.
+  here? : Bool
+  spot : String
+  # The people who may be its operators, as the choices of them, and how
+  # many are now.
+  operators : String = ""
+  operated : Integer = 0
+end
+
+# Somebody who may be a bot's operator.
+record Operator do
+  key : String
+  caption : String
+  chosen? : Bool = false
+end
+
+let botPartial = Template.html(Kex.embed("_bot.html.ket"))
+let operatorPartial = Template.html(Kex.embed("_operator.html.ket"))
+
+# The bots the sidebar was given, a line each.
+let robots(sidebar: Sidebar) -> String do
+  let people = sidebar.people.reject(&.bot?)
+  sidebar.bots
+    .map do |bot|
+      let chosen = sidebar.operators.get(bot.id).or([])
+      let choices = people.map do |person|
+        operatorPartial(Operator {
+          key: person.id.as(String),
+          caption: person.shown,
+          chosen?: chosen.contains?(person.id)
+        })
+      end
+      botPartial(Robot {
+        key: bot.id.as(String),
+        caption: bot.shown,
+        here?: !bot.ownerOrganizationId.empty? || sidebar.people.any? { |person| person.id == bot.id },
+        spot: sidebar.organization.name,
+        operators: choices.join("\n"),
+        operated: chosen.count
+      })
+    end
+    .join("\n")
+end

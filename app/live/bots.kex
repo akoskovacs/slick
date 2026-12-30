@@ -1,7 +1,8 @@
-# What the bots dialog does: making, re-keying, adding and removing bots,
+# What is done to bots, one's own in their dialog and an organization's in its
+# administration: making, re-keying, adding and removing bots,
 # choosing who operates one, and how much of a conversation bots may read.
-# A bot's new token is kept in the tab, to be shown until the dialog is
-# closed, and nowhere else.
+# A bot's new token is kept in the tab, to be shown until the next
+# thing is done, and nowhere else.
 module App.Live.Bots
 
 using App.Models.Conversation, only: [Conversation, BotAccess]
@@ -10,7 +11,7 @@ using Metro.Validation, only: [rules, validates, present, sized]
 using Metro.Live.Socket, only: [unchanged, changed]
 using App.Live.Outcome, only: [Outcome, refused, failed]
 using App.Live.Event, only: [Event]
-using App.Live.Tab, only: [Tab]
+using App.Live.Tab, only: [Tab, BotsSection]
 using App.Models.Organization, only: [Organization, OrganizationId]
 using App.Models.User, only: [User]
 using App.Models.Ids, only: [UserId]
@@ -31,17 +32,17 @@ end
 create : User -> Tab -> String -> BotOwner -> Outcome
 foul create(user, tab, name, owner) do
   let problems = Metro.Validation.checked(botRules, {"name": name}).messages
-  return refused(tab, DIALOG, problems.first.or("")) if !problems.empty?
+  return turnedDown(tab, problems.first.or("")) if !problems.empty?
 
   match user.home(tab.organization) do
     None => return unchanged(tab)
     Just(organization) => do
       if owner == OrganizationOwner && !user.canManage?(organization.id)
-        return refused(tab, DIALOG, "Only an administrator of ${organization.name} can make a bot for it.")
+        return turnedDown(tab, "Only an administrator of ${organization.name} can make a bot for it.")
       end
       let ownerOrganization = owner == PersonalOwner then "".as(OrganizationId) else organization.id
       match user.buildBot(ownerOrganization, name) do
-        Error(reason) => return refused(tab, DIALOG, reason)
+        Error(reason) => return turnedDown(tab, reason)
         Ok((bot, token)) => do
           Memberships.add(organization.id, bot.id)
           return changed(revealed(tab, bot.name, token))
@@ -56,14 +57,14 @@ foul rotateToken(user: User, tab: Tab, id: UserId, bus: Server<App.Live.Events.B
   match user.home(tab.organization) do
     None => return unchanged(tab)
     Just(organization) => do
-      return refused(tab, DIALOG, notManager(organization)) if !user.mayManageBot?(organization, id)
+      return turnedDown(tab, notManager(organization)) if !user.mayManageBot?(organization, id)
 
       match user.renewBotToken(organization.id, id) do
         Ok(token) => do
           bus.dismiss(id)
           return unchanged(revealed(tab, user.managedBotName(organization, id), token))
         end
-        Error(reason) => return refused(tab, DIALOG, reason)
+        Error(reason) => return turnedDown(tab, reason)
       end
     end
   end
@@ -72,7 +73,7 @@ end
 # Puts one of this person's bots into the tab's organization.
 add : User -> Tab -> UserId -> Outcome
 foul add(user, tab, id) do
-  return refused(tab, DIALOG, "That is not one of your bots.") if !user.ownsBot?(id)
+  return turnedDown(tab, "That is not one of your bots.") if !user.ownsBot?(id)
 
   match user.home(tab.organization) do
     None => return unchanged(tab)
@@ -89,7 +90,7 @@ foul remove(user: User, tab: Tab, id: UserId, bus: Server<App.Live.Events.Bus>) 
   match user.home(tab.organization) do
     None => return unchanged(tab)
     Just(organization) => do
-      return refused(tab, DIALOG, notManager(organization)) if !user.mayManageBot?(organization, id)
+      return turnedDown(tab, notManager(organization)) if !user.mayManageBot?(organization, id)
 
       let name = user.managedBotName(organization, id)
       match user.removeBot(organization.id, id) do
@@ -97,8 +98,8 @@ foul remove(user: User, tab: Tab, id: UserId, bus: Server<App.Live.Events.Bus>) 
           bus.dismiss(id)
           return changed(Tab { ...opened(tab), notice: "${name} was removed." })
         end
-        Ok(false) => return refused(tab, DIALOG, "That is not one of your bots, or of this organization's.")
-        Error(reason) => return refused(tab, DIALOG, reason)
+        Ok(false) => return turnedDown(tab, "That is not one of your bots, or of this organization's.")
+        Error(reason) => return turnedDown(tab, reason)
       end
     end
   end
@@ -111,19 +112,19 @@ foul setOperators(user, tab, botId, operators) do
     None => return unchanged(tab)
     Just(organization) => do
       if !user.manageableBots(organization).any? { |bot| bot.id == botId }
-        return refused(tab, DIALOG, "Only the bot owner or an organization administrator can change its operators.")
+        return turnedDown(tab, "Only the bot owner or an organization administrator can change its operators.")
       end
       let roster : [UserId] = Memberships.roster(organization.id).or([])
       let people = Users.everyone
         .or([])
         .filter { |person| roster.contains?(person.id) && !person.bot? }
       if operators.any? { |id| !people.any? { |person| person.id == id } }
-        return refused(tab, DIALOG, "Choose people in this workspace.")
+        return turnedDown(tab, "Choose people in this workspace.")
       end
 
       match DB.Repositories.BotOperators.replace(botId, operators) do
         Ok(_) => return changed(Tab { ...opened(tab), notice: "Bot operators saved." })
-        Error(reason) => return refused(tab, DIALOG, reason)
+        Error(reason) => return turnedDown(tab, reason)
       end
     end
   end
@@ -156,7 +157,7 @@ on : String -> Event -> Outcome
 foul on("bot-create", event) do
   match ownerFrom(event.given("owner")) do
     Just(owner) => create(event.user, event.tab, event.typed("name"), owner)
-    None => refused(event.tab, DIALOG, "Choose who the bot belongs to.")
+    None => turnedDown(event.tab, "Choose who the bot belongs to.")
   end
 end
 foul on("bot-rotate", event) = rotateToken(event.user, event.tab, event.given("id").as(UserId), event.bus)
@@ -176,17 +177,20 @@ private do
   let ownerFrom("me") = Just(PersonalOwner)
   let ownerFrom("organization") = Just(OrganizationOwner)
   let ownerFrom(_) = None
-end
 
-private do
   notManager : Organization -> String
   let notManager(organization) = "Only an administrator of ${organization.name} can manage its bots."
 
-  # The tab with the bots dialog open, and nothing else over it.
+  # The tab with the bots where they were: in the administration, or in
+  # their dialog, and nothing else over it.
   opened : Tab -> Tab
-  let opened(tab) = Tab { ...tab.closed, dialog: DIALOG }
+  let opened(tab) = tab.section == BotsSection then tab.closed else Tab { ...tab.closed, dialog: DIALOG }
 
-  # The dialog, showing a bot's new token until it is closed.
+  # The same, saying what was wrong with the last try.
+  turnedDown : Tab -> String -> Outcome
+  let turnedDown(tab, problem) = tab.section == BotsSection then failed(tab, problem) else refused(tab, DIALOG, problem)
+
+  # The same, showing a bot's new token.
   revealed : Tab -> String -> String -> Tab
   let revealed(tab, name, token) do
     Tab {

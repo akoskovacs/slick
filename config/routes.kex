@@ -4,7 +4,6 @@
 #                  wrong passwords and the live routes, on every request
 #   :browser       no request from another site; nothing kept by a cache
 #   :members       signed in, or sent to sign in
-#   :administrators  a server administrator, or 404
 #   :guests        signed out, or sent home
 #   :bots          a bot's token, or 401
 #   :botsocket     a bot's token — in the header, or ?token= — or 401
@@ -24,7 +23,6 @@ using Metro.Router, only: [define, get, live, pipeline, post, put, scope, static
 # Actions are named bare, and so imported by name: a reference through the
 # module (`~App.Controllers.Chat.show`) does not resolve when it is called.
 using App.Controllers.Accounts, only: [signInPage, signIn, signOut, registrationPage, register, passwordPage, changePassword]
-using App.Controllers.Admin, only: [botsPage, demotePerson, peoplePage, promotePerson, removeBot, renewToken, resetPassword, restoreAccount, saveSettings, settingsPage, suspendAccount]
 using App.Controllers.Api, only: [whoami, commandsDeclared, evented, channelList, chatList, groupList, answerList, invocationList, history, posted, reacting, statusSet]
 using App.Controllers.Chat, only: [show]
 using App.Controllers.Invitations, only: [invitationPage, joinByInvitation, invitationSignInPage, signInByInvitation]
@@ -55,7 +53,6 @@ foul connect(hub: Server<Hub>, events: Server<Bus>, statuses: Server<Presence>, 
     pipeline(:application, [providing(:hub, hub), providing(:statuses, statuses), providing(:events, events), providing(:attempts, attempts), providing(:live, parts)])
     pipeline(:browser, [App.Controllers.Application.hardened, Metro.Plugs.sameOrigin, Metro.Plugs.unstored])
     pipeline(:members, [App.Controllers.Application.signedIn()])
-    pipeline(:administrators, [App.Controllers.Application.administrators])
     pipeline(:guests, [App.Controllers.Application.signedOut()])
     pipeline(:bots, [App.Controllers.Application.bearer()])
     pipeline(:botsocket, [App.Controllers.Application.socketBearer()])
@@ -91,20 +88,6 @@ foul connect(hub: Server<Hub>, events: Server<Bus>, statuses: Server<Presence>, 
       post("/signin", ~signIn)
       get("/register", ~registrationPage)
       post("/register", ~register)
-    end
-
-    scope "/admin", via: [:application, :browser, :administrators] do
-      get("/", ~peoplePage)
-      get("/bots", ~botsPage)
-      get("/settings", ~settingsPage)
-      post("/settings", ~saveSettings)
-      post("/accounts/:id/suspend", ~suspendAccount)
-      post("/accounts/:id/restore", ~restoreAccount)
-      post("/accounts/:id/promote", ~promotePerson)
-      post("/accounts/:id/demote", ~demotePerson)
-      post("/accounts/:id/password", ~resetPassword)
-      post("/bots/:id/token", ~renewToken)
-      post("/bots/:id/remove", ~removeBot)
     end
 
     # An invitation's link, for whoever has it: signed in or not.

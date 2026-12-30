@@ -1,0 +1,14 @@
+---
+params: [organization: String, rows: String]
+---
+<p class="hint">These bots belong to <%= organization %>, and its administrators look after them. A bot uses Slick through its API with a token: <code>Authorization: Bearer …</code></p>
+<form class="admin-search" data-live="bot-create" data-live-quiet>
+  <input type="hidden" name="owner" value="organization">
+  <input name="name" placeholder="deploy-bot" maxlength="40" autocomplete="off" aria-label="Name of a new bot">
+  <button type="submit">Create a bot</button>
+</form>
+<% if rows.empty? %>
+  <p class="hint">There are none yet.</p>
+<% else %>
+  <div class="admin-card"><ul class="bots"><%== rows %></ul></div>
+<% end %>

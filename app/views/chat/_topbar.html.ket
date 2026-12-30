@@ -18,7 +18,7 @@ params: [who: String, emblem: String, saying: String, set?: Bool, mine: String, 
           <button type="button" data-event="status-clear">Clear status</button>
         <% end %>
         <% if administrator? %>
-          <a href="/admin">Administration</a>
+          <button type="button" data-event="administration-open" data-section="people">Administration</button>
         <% end %>
         <a href="/password">Change password</a>
         <form method="post" action="/signout"><button type="submit">Sign out</button></form>

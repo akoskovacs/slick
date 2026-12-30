@@ -34,21 +34,14 @@ record Card do
   timeZone : String = ""
   # Whether it is whoever is looking.
   own? : Bool
-  # Which typed role choice the form selects.
-  admin? : Bool = false
-  member? : Bool = false
-  readOnly? : Bool = false
-  # The same, in words for a person to read.
+  # Their role, in words for a person to read.
   roleShown : String = ""
-  # Whether whoever is looking may change their role.
-  manageable? : Bool = false
 end
 
 let profilePartial = Template.html(Kex.embed("_profile.html.ket"))
 
 # The profile a tab has open, if it is of somebody in the organization.
-# A bot's says whose it is: a person's, or the organization's. Whether the
-# viewer may change their role is the sidebar's `administrator`.
+# A bot's says whose it is: a person's, or the organization's.
 pane : Tab -> User -> Sidebar -> String
 let pane(tab, user, sidebar) do
   match sidebar.people.find { |person| person.id == tab.profile } do
@@ -65,10 +58,6 @@ let pane(tab, user, sidebar) do
       let roleShown = sidebar.serverAdmins.contains?(person.id)
         then "Server administrator"
         else (role == Grant.Admin then "Organization administrator" else (role == Grant.ReadOnly then "Read-only" else "Member"))
-      let admin? = role == Grant.Admin
-      let member? = role == Grant.Member
-      let readOnly? = role == Grant.ReadOnly
-      let mayManage = sidebar.administrator && !person.bot? && person.id != user.id && sidebar.roles.get(person.id).set?
       profilePartial(Card {
         key: person.id.as(String),
         caption: person.shown,
@@ -83,11 +72,7 @@ let pane(tab, user, sidebar) do
         keeper: keeper,
         keeperKey: owner.map { |each| each.id.as(String) }.or(""),
         own?: person.id == user.id,
-        admin?: admin?,
-        member?: member?,
-        readOnly?: readOnly?,
         roleShown: roleShown,
-        manageable?: mayManage,
         name: person.shown == person.name then "" else person.name,
         title: person.title,
         department: person.department,
