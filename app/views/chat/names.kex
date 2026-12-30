@@ -13,18 +13,22 @@ let channelName(channel) = channel.public? then "# ${channel.title}" else "🔒 
 
 # A group chat as a list shows it: the others in it, by name.
 gathered : Conversation -> User -> [User] -> String
-let gathered(group, user, people) = group.participants
-  .reject { |id| id == user.id }
-  .map { |id| shownAs(people, id, "Someone") }
-  .sort
-  .join(", ")
+let gathered(group, user, people) do
+  group.participants
+    .reject { |id| id == user.id }
+    .map { |id| shownAs(people, id, "Someone") }
+    .sort
+    .join(", ")
+end
 
 # What somebody is called, by id; `otherwise` for nobody known.
 shownAs : [User] -> UserId -> String -> String
-let shownAs(people, id, otherwise) = people
-  .find { |person| person.id == id }
-  .map(&.shown)
-  .or(otherwise)
+let shownAs(people, id, otherwise) do
+  people
+    .find { |person| person.id == id }
+    .map(&.shown)
+    .or(otherwise)
+end
 
 # What a conversation is called for this person: `# name` for a channel,
 # `🔒 name` for a private one, the others for a group chat, the other

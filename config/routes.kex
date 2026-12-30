@@ -4,6 +4,7 @@
 #                  routes, on every request
 #   :browser       no request from another site; nothing kept by a cache
 #   :members       signed in, or sent to sign in
+#   :administrators  a server administrator, or 404
 #   :guests        signed out, or sent home
 #   :bots          a bot's token, or 401
 #   :botsocket     a bot's token — in the header, or ?token= — or 401
@@ -15,89 +16,122 @@
 module Config.Routes
 
 using Metro.Live.Hub, only: [Hub]
+using Metro.Live.Presence, only: [Presence]
 using App.Live.Events, only: [Bus]
-# Every router call stays qualified: Metro.Storage still shadows
-# bare imports of get and put.
-using Metro.Router, as: Router
+using Metro.Plugs, only: [providing]
+using Metro.Router, only: [define, get, live, pipeline, post, put, scope, static]
 # Actions are named bare, and so imported by name: a reference through the
 # module (`~App.Controllers.Chat.show`) does not resolve when it is called.
 using App.Controllers.Accounts, only: [signInPage, signIn, signOut, registrationPage, register]
+using App.Controllers.Admin, only: [botsPage, demotePerson, peoplePage, promotePerson, removeBot, renewToken, resetPassword, restoreAccount, suspendAccount]
 using App.Controllers.Api, only: [whoami, commandsDeclared, evented, channelList, chatList, groupList, answerList, invocationList, history, posted, reacting, statusSet]
 using App.Controllers.Chat, only: [show]
+using App.Controllers.Invitations, only: [invitationPage, joinByInvitation, invitationSignInPage, signInByInvitation]
 using App.Controllers.Files, only: [uploaded, fetched]
 
 # The route table is the source of the app's address templates too.
-using Config.RoutePaths, only: [channel, direct, group]
+using Config.RoutePaths, only: [channel, direct, group, invitation]
 
-# Built where the database is installed (main.kex): an action reaches the
+# Built where the database is installed (src/main.kex): an action reaches the
 # `Harmat.Connection` that was in force when its route was written, not the
 # one in force when a request arrives.
-routes : Server<Hub> -> Server<App.Live.Events.Bus> -> Server<Metro.Live.Presence.Presence> -> [String] -> Metro.Router.Router
-foul routes(hub, events, statuses, rootSegments) do
+foul routes -> Metro.Router.Router do
+  let hub = Process.spawn(Hub {})
+  let events = Process.spawn(Bus {})
+  let statuses = Process.spawn(Presence {})
+  # What a channel's address may not begin with is the routes' to say, and
+  # the live routes, which are part of them, have to know it.
+  let probe = connect(hub, events, statuses, [])
+  connect(hub, events, statuses, probe.rootSegments)
+end
+
+# The routes over processes that are running already, as a spec has its own.
+foul connect(hub: Server<Hub>, events: Server<Bus>, statuses: Server<Presence>, rootSegments: [String]) -> Metro.Router.Router do
   # Which part of Slick answers an event from a tab (config/live.kex).
-  let live = Config.Live.routes(rootSegments)
-  Router.define do
-    Router.pipeline(:application, [Metro.Plugs.providing(:hub, hub), Metro.Plugs.providing(:statuses, statuses), Metro.Plugs.providing(:events, events), Metro.Plugs.providing(:live, live)])
-    Router.pipeline(:browser, [Metro.Plugs.sameOrigin, Metro.Plugs.unstored])
-    Router.pipeline(:members, [App.Controllers.Application.signedIn()])
-    Router.pipeline(:guests, [App.Controllers.Application.signedOut()])
-    Router.pipeline(:bots, [App.Controllers.Application.bearer()])
-    Router.pipeline(:botsocket, [App.Controllers.Application.socketBearer()])
+  let parts = Config.Live.routes(rootSegments)
+  define do
+    pipeline(:application, [providing(:hub, hub), providing(:statuses, statuses), providing(:events, events), providing(:live, parts)])
+    pipeline(:browser, [Metro.Plugs.sameOrigin, Metro.Plugs.unstored])
+    pipeline(:members, [App.Controllers.Application.signedIn()])
+    pipeline(:administrators, [App.Controllers.Application.administrators])
+    pipeline(:guests, [App.Controllers.Application.signedOut()])
+    pipeline(:bots, [App.Controllers.Application.bearer()])
+    pipeline(:botsocket, [App.Controllers.Application.socketBearer()])
 
-    Router.scope "/api", via: [:application, :botsocket] do
-      Router.live "/events" do |request, socket| App.Controllers.Api.evented(request, socket) end
+    scope "/api", via: [:application, :botsocket] do
+      live "/events" do |request, socket| App.Controllers.Api.evented(request, socket) end
     end
 
-    Router.scope "/api", via: [:application, :bots] do
-      Router.get("/me", ~whoami)
-      Router.put("/commands", ~commandsDeclared)
-      Router.get("/:organization/channels", ~channelList)
-      Router.get("/:organization/channels/:name/messages", ~history)
-      Router.post("/:organization/channels/:name/messages", ~posted)
-      Router.post("/:organization/channels/:name/reactions", ~reacting)
-      Router.post("/:organization/channels/:name/status", ~statusSet)
-      Router.get("/:organization/dm", ~chatList)
-      Router.get("/:organization/answers", ~answerList)
-      Router.get("/:organization/invocations", ~invocationList)
-      Router.get("/:organization/dm/:person/messages", ~history)
-      Router.post("/:organization/dm/:person/messages", ~posted)
-      Router.post("/:organization/dm/:person/reactions", ~reacting)
-      Router.post("/:organization/dm/:person/status", ~statusSet)
-      Router.get("/:organization/groups", ~groupList)
-      Router.get("/:organization/groups/:group/messages", ~history)
-      Router.post("/:organization/groups/:group/messages", ~posted)
-      Router.post("/:organization/groups/:group/reactions", ~reacting)
-      Router.post("/:organization/groups/:group/status", ~statusSet)
+    scope "/api", via: [:application, :bots] do
+      get("/me", ~whoami)
+      put("/commands", ~commandsDeclared)
+      get("/:organization/channels", ~channelList)
+      get("/:organization/channels/:name/messages", ~history)
+      post("/:organization/channels/:name/messages", ~posted)
+      post("/:organization/channels/:name/reactions", ~reacting)
+      post("/:organization/channels/:name/status", ~statusSet)
+      get("/:organization/dm", ~chatList)
+      get("/:organization/answers", ~answerList)
+      get("/:organization/invocations", ~invocationList)
+      get("/:organization/dm/:person/messages", ~history)
+      post("/:organization/dm/:person/messages", ~posted)
+      post("/:organization/dm/:person/reactions", ~reacting)
+      post("/:organization/dm/:person/status", ~statusSet)
+      get("/:organization/groups", ~groupList)
+      get("/:organization/groups/:group/messages", ~history)
+      post("/:organization/groups/:group/messages", ~posted)
+      post("/:organization/groups/:group/reactions", ~reacting)
+      post("/:organization/groups/:group/status", ~statusSet)
     end
 
-    Router.scope "/", via: [:application, :browser, :guests] do
-      Router.get("/signin", ~signInPage)
-      Router.post("/signin", ~signIn)
-      Router.get("/register", ~registrationPage)
-      Router.post("/register", ~register)
+    scope "/", via: [:application, :browser, :guests] do
+      get("/signin", ~signInPage)
+      post("/signin", ~signIn)
+      get("/register", ~registrationPage)
+      post("/register", ~register)
     end
 
-    Router.scope "/", via: [:application, :browser, :members] do
-      Router.get("/", ~show)
+    scope "/admin", via: [:application, :browser, :administrators] do
+      get("/", ~peoplePage)
+      get("/bots", ~botsPage)
+      post("/accounts/:id/suspend", ~suspendAccount)
+      post("/accounts/:id/restore", ~restoreAccount)
+      post("/accounts/:id/promote", ~promotePerson)
+      post("/accounts/:id/demote", ~demotePerson)
+      post("/accounts/:id/password", ~resetPassword)
+      post("/bots/:id/token", ~renewToken)
+      post("/bots/:id/remove", ~removeBot)
+    end
+
+    # An invitation's link, for whoever has it: signed in or not.
+    scope "/", via: [:application, :browser] do
+      get(invitation.template, ~invitationPage)
+      post(invitation.template, ~joinByInvitation)
+      get("${invitation.template}/signin", ~invitationSignInPage)
+      post("${invitation.template}/signin", ~signInByInvitation)
+    end
+
+    scope "/", via: [:application, :browser, :members] do
+      get("/", ~show)
       # A conversation has an address; the live view keeps the address bar
       # on the one it is showing, and a reload comes back here.
-      Router.get(channel.template, ~show)
-      Router.get(direct.template, ~show)
-      Router.get(group.template, ~show)
-      Router.post("/signout", ~signOut)
+      get(channel.template, ~show)
+      get(direct.template, ~show)
+      get(group.template, ~show)
+      post("/signout", ~signOut)
       # Files: dropped into a conversation, then fetched by whoever may read
       # it there (App.Controllers.Files).
-      Router.post("/uploads", ~uploaded)
-      Router.get("/files/:id", ~fetched)
+      post("/uploads", ~uploaded)
+      get("/files/:id", ~fetched)
       # The chat kept current: events in, markup out, each event answered by
       # the part of Slick config/live.kex routes it to. Behind the same plugs
       # as the page, so a socket from another site, or from nobody, is refused.
-      Router.live "/live", live.handlers do |request, socket, _|
-        App.Controllers.Chat.joined(request, socket, live)
+      live "/live", parts.handlers do |request, socket, _|
+        App.Controllers.Chat.joined(request, socket, parts)
       end
     end
 
     Metro.Live.Client.route()
-    Router.static("public")
+    static("public")
   end
 end

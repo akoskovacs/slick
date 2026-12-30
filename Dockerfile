@@ -4,8 +4,8 @@
 #   docker compose up --build      Slick on http://localhost:4000, on PostgreSQL
 #
 # The image is the toolchain's own, so `tey` is what runs the application:
-# `tey server` by default, and `docker compose run --rm app migrate` (or
-# `rollback`, `seed`) for the other commands.
+# `tey server` by default, and `docker compose run --rm app db:migrate` (or
+# `db:rollback`, `db:seed`, `admin <email>`) for the other commands.
 #
 # KEX_IMAGE is the toolchain: Kex 0.4.1, the release this was last
 # verified against. One built from a Kex checkout does too

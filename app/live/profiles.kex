@@ -95,10 +95,12 @@ foul on(_, event) = unchanged(event.tab)
 private do
   # What was given for one detail.
   chosen : [(UserDetail, String)] -> UserDetail -> String
-  let chosen(pairs, column) = pairs
-    .into { |key, value| key == column then [value] else [] }
-    .first
-    .or("")
+  let chosen(pairs, column) do
+    pairs
+      .into { |key, value| key == column then [value] else [] }
+      .first
+      .or("")
+  end
 
   # What is wrong with what was given for one detail: a display name is
   # needed, and none may be longer than it may.

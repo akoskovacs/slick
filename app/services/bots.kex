@@ -14,7 +14,7 @@ foul bearer(header) do
   return None if token.empty?
 
   match Users.findByToken(Metro.Auth.Token.digest(token)) do
-    Ok(Just(bot)) => return Just(bot)
+    Ok(Just(bot)) => return bot.suspended? then None else Just(bot)
     _ => return None
   end
 end

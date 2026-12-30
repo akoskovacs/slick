@@ -14,7 +14,10 @@ client-side application: the browser shows markup and sends events.
 ## What it does
 
 - **Organizations.** Each has its own channels and people. Whoever creates
-  one is its first member, and adds others by the email they registered with.
+  one is its first member and administrator. An administrator adds people by
+  the email they registered with, or makes a link under Manage people, with
+  words to paste into an email: whoever opens it within seven days makes an
+  account, or signs in, and is in. Slick sends no email itself.
 - **Channels and private chats.** A channel has a name and a topic and is
   open to everyone in its organization; a private chat is between two people,
   or one person and themselves: a space of their own for notes, which
@@ -55,6 +58,9 @@ client-side application: the browser shows markup and sends events.
   it is not a message, and cannot be typed.
 - **Accounts.** Registration and sign-in with hashed passwords and
   server-side sessions that last thirty days.
+- **Administration.** At `/admin`, a server administrator suspends and restores
+  accounts, resets passwords, names other administrators, and looks after
+  every bot and its token. `tey admin <email>` makes the first one.
 
 The search box in the top bar is not wired to anything yet.
 
@@ -104,13 +110,14 @@ manage organizations across the server; Ada administers Acme.
 | `tey db:migrate` | run the migrations this database has not run |
 | `tey db:rollback` | undo the newest migration; `tey db:rollback 3` undoes three |
 | `tey db:seed` | migrate, then plant what the environment's database starts with |
+| `tey admin <email>` | make a registered account a server administrator |
 | `tey db:create` | create the environment's SQLite database file |
 | `tey db:drop` | drop the environment's SQLite database file |
 | `tey console` | the application in Kex's REPL, its queries logged (`config/console.init`) |
 | `tey test` | the specs, apart from the browser's |
 | `tey test:browser` | the browser specs, in a headless Chrome |
 | `tey test:inspect` | the browser specs in a visible Chrome, slowed down to follow |
-| `tey odbc` | build Erlang's ODBC port program into `db/odbc`, once |
+| `tey odbc` | build Erlang's ODBC program into `db/odbc`, if it is missing; `tey server` does it too |
 | `tey dev` | the server, and the bot in `SLICK_BOT_DIR` beside it when that is set; Ctrl-C stops all of them |
 
 The browser specs use Chrome and a temporary SQLite database. With the
@@ -277,7 +284,8 @@ here is everything around it.
 docker compose -f docker-compose.image.yml pull              # a newer image…
 docker compose -f docker-compose.image.yml up --detach       # …and onto it
 docker compose -f docker-compose.image.yml logs --follow app
-docker compose -f docker-compose.image.yml run --rm app rollback
+docker compose -f docker-compose.image.yml run --rm app db:rollback
+docker compose -f docker-compose.image.yml run --rm app admin you@example.com   # the first administrator
 docker compose -f docker-compose.image.yml down              # stop; the data stays
 ```
 
@@ -369,11 +377,12 @@ repository's settings under Actions, General.
 ## Layout
 
 ```
-main.kex            boot, and the server / migrate / rollback / seed commands
+src/main.kex        boot, and the server / migrate / rollback / seed commands
 app/
   models/           records, no database code
   forms/            what a form's fields must satisfy
   services/         authentication: register, sign in, sign out
+  controllers/      what answers each address
   live/             pages kept live over a WebSocket; a tab's state
   views/            view code and the .ket templates beside it
 config/

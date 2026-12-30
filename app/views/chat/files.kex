@@ -46,15 +46,17 @@ end
 
 # A file as the page shows it.
 enclosed : Attachment -> [User] -> String -> Enclosure
-let enclosed(file, people, glimpse) = Enclosure {
-  key: file.id.as(String),
-  caption: file.filename,
-  link: file.address,
-  weight: file.sized,
-  picture?: file.picture?,
-  glimpse: glimpse,
-  sender: shownAs(people, file.userId, "Someone"),
-  stamp: dated(file.uploadedAt),
-  at: file.uploadedAt
-}
+let enclosed(file, people, glimpse) do
+  Enclosure {
+    key: file.id.as(String),
+    caption: file.filename,
+    link: file.address,
+    weight: file.sized,
+    picture?: file.picture?,
+    glimpse: glimpse,
+    sender: shownAs(people, file.userId, "Someone"),
+    stamp: dated(file.uploadedAt),
+    at: file.uploadedAt
+  }
+end
 

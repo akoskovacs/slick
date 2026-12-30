@@ -11,11 +11,11 @@
 module Config.Logging
 
 
-# The logger `main.kex` installs as `Harmat.Logger` where it serves.
+# The logger `src/main.kex` installs as `Harmat.Logger` where it serves.
 queries : Harmat.Log.Console
 foul queries = Harmat.Log.Console { shown?: shown?("LOG_SQL") }
 
-# The logger `main.kex` installs as `Metro.Logger` where it serves.
+# The logger `src/main.kex` installs as `Metro.Logger` where it serves.
 requests : Metro.Log.Console
 foul requests = Metro.Log.Console { shown?: shown?("LOG_REQUESTS") }
 

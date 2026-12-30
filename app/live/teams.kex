@@ -147,10 +147,12 @@ private do
 
   # The tab with a team open beside the conversation, and nothing over it.
   beside : Tab -> TeamId -> Tab
-  let beside(tab, id) = Tab {
-    ...tab.closed,
-    thread: "".as(MessageId),
-    profile: "".as(UserId),
-    team: id
-  }
+  let beside(tab, id) do
+    Tab {
+      ...tab.closed,
+      thread: "".as(MessageId),
+      profile: "".as(UserId),
+      team: id
+    }
+  end
 end

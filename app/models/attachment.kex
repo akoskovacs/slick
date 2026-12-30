@@ -41,19 +41,23 @@ make Attachment do
 
   # Its size in words, to a tenth: "512 B", "4.3 KB", "1.5 MB" — decimal
   # units, as a file manager shows them.
-  let sized -> String = @byteSize.byte
-    .scaled
-    .to(String, Number.format`#.#`)
-    .or("${@byteSize} B")
+  let sized -> String do
+    @byteSize.byte
+      .scaled
+      .to(String, Number.format`#.#`)
+      .or("${@byteSize} B")
+  end
 
   # The blob `Metro.Storage.served` answers with.
-  let blob -> Metro.Storage.Blob = Metro.Storage.Blob {
-    key: @id.as(String),
-    filename: @filename,
-    contentType: @contentType,
-    byteSize: @byteSize,
-    checksum: @checksum
-  }
+  let blob -> Metro.Storage.Blob do
+    Metro.Storage.Blob {
+      key: @id.as(String),
+      filename: @filename,
+      contentType: @contentType,
+      byteSize: @byteSize,
+      checksum: @checksum
+    }
+  end
 
   # A file is private to its uploader until it has been sent; afterwards
   # only members who can read its conversation may fetch it.

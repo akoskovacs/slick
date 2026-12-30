@@ -24,16 +24,18 @@ let frame = Template.html(Kex.embed("chat/index.html.ket"))
 let entryPartial = Template.html(Kex.embed("chat/_entry.html.ket"))
 let badgePartial = Template.html(Kex.embed("chat/_badge.html.ket"))
 let welcomePartial = Template.html(Kex.embed("chat/_welcome.html.ket"))
+let SIGNED_OUT = Kex.embed("chat/_signed_out.html")
 let topbarPartial = Template.html(Kex.embed("chat/_topbar.html.ket"))
 
 # The live region for somebody who is in no organization yet.
-welcome : Tab -> User -> String
-let welcome(tab, user) = welcomePartial(
-  user.shown,
-  user.email,
-  tab.dialogProblem,
-  topbar(user, false)
-)
+let welcome(tab: Tab, user: User, serverAdmin?: Bool) -> String do
+  welcomePartial(
+    user.shown,
+    user.email,
+    tab.dialogProblem,
+    topbar(user, false, serverAdmin?)
+  )
+end
 
 # The live region: the sidebar around the conversation, and the
 # conversation itself with what is beside it.
@@ -155,7 +157,7 @@ let index(tab, user, sidebar, pane) do
     ([selfLine] + groupLines + personLines).join("\n"),
     robotLines.join("\n"),
     teamLines.join("\n"),
-    topbar(me, true),
+    topbar(me, true, sidebar.serverAdmin?),
     open + beside,
     App.Views.Chat.Dialogs.dialog(tab, sidebar, me, pane.conversation),
     place,
@@ -167,11 +169,10 @@ private do
   # The bar across the top: who is signed in, and under their name what
   # they say about themselves and the way to change it. `placed?` is whether
   # they are in an organization, where they have a profile to open.
-  topbar : User -> Bool -> String
-  let topbar(me, placed?) do
+  let topbar(me: User, placed?: Bool, serverAdmin?: Bool) -> String do
     let set = !me.statusEmoji.empty? || !me.statusText.empty?
     let saying = set then "${me.statusEmoji} ${me.statusText}".trim else "No status set"
-    topbarPartial(me.shown, me.statusEmoji, saying, set, placed? then me.id.as(String) else "")
+    topbarPartial(me.shown, me.statusEmoji, saying, set, placed? then me.id.as(String) else "", serverAdmin?)
   end
 
   # Where a conversation is, as an address: the one the address bar shows

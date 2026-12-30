@@ -68,6 +68,9 @@ record User do
   # The details a sync has taken over, by column: they are shown, and are
   # not theirs to change while it has them.
   managed : [UserDetail] = []
+  # When an administrator suspended them, in milliseconds since 1970; 0
+  # while they may come in.
+  suspendedAt : Integer = 0
 end
 
 # The users who hold the server-wide administrator role, directly or
@@ -84,6 +87,9 @@ end
 
 make User do
   let bot? -> Bool = @kind == Bot
+
+  # Whether an administrator keeps this account out.
+  let suspended? -> Bool = @suspendedAt > 0
 
   # Stores this account with a password.
   foul enroll(password: String) -> User or! [String] do
@@ -119,10 +125,12 @@ make User do
   foul mayManageBot?(organization: Organization, id: UserId) -> Bool = ownsBot?(id) || canManage?(organization.id)
 
   # The name of a bot among those this person may manage.
-  foul managedBotName(organization: Organization, id: UserId) -> String = manageableBots(organization)
-    .find { |bot| bot.id == id }
-    .map(&.name)
-    .or("the bot")
+  foul managedBotName(organization: Organization, id: UserId) -> String do
+    manageableBots(organization)
+      .find { |bot| bot.id == id }
+      .map(&.name)
+      .or("the bot")
+  end
 
   # Creates an organization founded by this person, with its first channel.
   createOrganization :> String -> String -> Organization or! String

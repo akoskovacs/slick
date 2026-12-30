@@ -1,0 +1,108 @@
+# What a server administrator does to accounts, people's and bots' alike.
+# Nobody does any of it to themselves, so the last administrator can neither
+# be locked out nor step down by mistake.
+module App.Services.Administration
+
+using App.Models.Grant, as: Grant
+using App.Models.Grant, only: [GrantResourceId, GrantSubjectId]
+using App.Models.Ids, only: [UserId]
+using App.Models.User, as: User
+using App.Models.User, only: [User]
+using DB.Repositories.Grants, as: Grants
+using DB.Repositories.Sessions, as: Sessions
+using DB.Repositories.Users, as: Users
+
+# Keeps an account out until it is restored: signed out everywhere, and a
+# bot's token refused.
+foul suspend(by: User, id: UserId) -> User or! String do
+  let user = other(by, id).try
+  Users.setSuspension(id, Metro.Clock.milliseconds).try
+  Sessions.revokeAll(id).try
+  Ok(user)
+end
+
+# Lets a suspended account in again.
+foul restore(by: User, id: UserId) -> User or! String do
+  let user = other(by, id).try
+  Users.setSuspension(id, 0).try
+  Ok(user)
+end
+
+# Makes somebody a server administrator.
+foul promote(by: User, id: UserId) -> User or! String do
+  let user = person(by, id).try
+  Grants.grant(Grant.userOnServer(id, Grant.Admin)).try
+  Ok(user)
+end
+
+# Takes the server administrator role back.
+foul demote(by: User, id: UserId) -> User or! String do
+  let user = person(by, id).try
+  Grants.revoke(Grant.idFor(
+    Grant.UserSubject,
+    id.as(GrantSubjectId),
+    Grant.ServerResource,
+    "".as(GrantResourceId)
+  )).try
+  Ok(user)
+end
+
+# Gives somebody a new password, and signs them out everywhere. The password
+# is returned this once: only its hash is stored.
+foul resetPassword(by: User, id: UserId) -> (User, String) or! String do
+  let user = person(by, id).try
+  let password = Metro.Auth.Token.fresh.take(16)
+  Users.setPassword(id, Metro.Auth.Password.hashed(password)).try
+  Sessions.revokeAll(id).try
+  Ok((user, password))
+end
+
+# Gives a bot a new token. The one before stops working.
+foul renewToken(id: UserId) -> (User, String) or! String do
+  let robot = bot(id).try
+  let token = "${User.BOT_TOKEN_PREFIX}${Metro.Auth.Token.fresh}"
+  let digest = Metro.Auth.Token.digest(token)
+  let renewed? = if robot.ownerOrganizationId.empty?
+    Users.rekeyBot(id, robot.ownerId, digest).try
+  else
+    Users.rekeyOrganizationBot(id, robot.ownerOrganizationId, digest).try
+  end
+  renewed? then Ok((robot, token)) else Error(MISSING)
+end
+
+# Deletes a bot, with everything it was granted.
+foul removeBot(id: UserId) -> User or! String do
+  let robot = bot(id).try
+  let removed? = if robot.ownerOrganizationId.empty?
+    Users.removeBot(id, robot.ownerId).try
+  else
+    Users.removeOrganizationBot(id, robot.ownerOrganizationId).try
+  end
+  removed? then Ok(robot) else Error(MISSING)
+end
+
+private do
+  let MISSING = "There is no such account."
+
+  foul account(id: UserId) -> User or! String do
+    match Users.find(id).try do
+      Just(user) => Ok(user)
+      None       => Error(MISSING)
+    end
+  end
+
+  foul other(by: User, id: UserId) -> User or! String do
+    return Error("You cannot do that to your own account.") if by.id == id
+    account(id)
+  end
+
+  foul person(by: User, id: UserId) -> User or! String do
+    let user = other(by, id).try
+    user.bot? then Error("${user.name} is a bot.") else Ok(user)
+  end
+
+  foul bot(id: UserId) -> User or! String do
+    let user = account(id).try
+    user.bot? then Ok(user) else Error("${user.shown} is not a bot.")
+  end
+end

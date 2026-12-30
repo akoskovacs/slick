@@ -236,6 +236,43 @@
     },
   };
 
+  // An invitation, ready to be sent: the server knows the link's path
+  // (`data-path`) and not the address people reach it at, so that is put
+  // before it here, after every patch. Copy takes the whole message.
+  Metro.hooks.Invitation = {
+    mounted() {
+      this.show();
+      this.el.addEventListener("click", (click) => {
+        if (click.target.closest("[data-copy]")) this.copy(click.target);
+      });
+    },
+
+    updated() {
+      this.show();
+    },
+
+    show() {
+      const field = this.el.querySelector("textarea");
+      if (!field) return;
+      const { path, message } = this.el.dataset;
+      const written = message.replace(path, location.origin + path);
+      if (field.value !== written) field.value = written;
+    },
+
+    // Over plain HTTP a page has no `navigator.clipboard`.
+    async copy(button) {
+      const field = this.el.querySelector("textarea");
+      try {
+        await navigator.clipboard.writeText(field.value);
+        button.textContent = "Copied";
+      } catch (refused) {
+        field.focus();
+        field.select();
+        button.textContent = document.execCommand("copy") ? "Copied" : "Press Ctrl+C";
+      }
+    },
+  };
+
   // A moment, `data-at` milliseconds since 1970, shown in the viewer's own
   // time: the time of day (`data-shows="clock"`, "14:51") or the day with
   // it ("day", "2026-10-21 14:51"). The server writes it in UTC, which a

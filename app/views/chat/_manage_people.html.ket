@@ -1,5 +1,5 @@
 ---
-params: [organization: String, rows: String, counted: String, problem: String]
+params: [organization: String, rows: String, counted: String, problem: String, invitation: String]
 ---
 <div class="backdrop">
   <section class="editor manage-people" id="editor" role="dialog" aria-modal="true" aria-label="Manage people in <%= organization %>">
@@ -17,6 +17,7 @@ params: [organization: String, rows: String, counted: String, problem: String]
         <p class="problem" role="alert"><%= problem %></p>
       <% end %>
     </form>
+    <%== invitation %>
     <h3 class="managed-count"><%= counted %></h3>
     <ul class="managed-people"><%== rows %></ul>
   </section>

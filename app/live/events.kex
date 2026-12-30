@@ -130,6 +130,12 @@ serving Bus do
   async slot left(id: String) do
     new.seats = @seats.delete(id)
   end
+
+  # Closes every connection of a bot that may not be told any more.
+  foul async slot dismiss(bot: UserId) do
+    @seats.filter { |_, seat| seat.bot == bot }.each { |_, seat| seat.socket.close }
+    new.seats = @seats.filter { |_, seat| seat.bot != bot }
+  end
 end
 
 make Event do

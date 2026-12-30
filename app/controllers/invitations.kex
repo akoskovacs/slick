@@ -1,0 +1,111 @@
+# Joining an organization by an invitation's link, /join/<token>: somebody
+# signed in confirms it, anybody else registers or signs in on the way. Only
+# a POST joins, so that opening a link changes nothing.
+module App.Controllers.Invitations
+
+using App.Controllers.Accounts, only: [startSession]
+using App.Controllers.Application, only: [page, hubFor, visitor]
+using App.Models.Organization, only: [Organization]
+using App.Models.User, only: [User]
+using App.Services.Authentication, as: Authentication
+using App.Services.Invitations, as: Invitations
+using App.Views.Auth, as: Auth
+using Metro.WebRequest, only: [WebRequest]
+
+# Shows the invitation: to confirm it, or to make an account for it.
+foul invitationPage(request: WebRequest) -> WebRequest do
+  withInvitation(request) do |organization|
+    let name = organization.name
+    match visitor(request) do
+      Just(user) => page(request, 200, Auth.join(address(request), name, user.shown, []))
+      None       => page(request, 200, Auth.joinRegister(address(request), name, "", "", []))
+    end
+  end
+end
+
+# Joins as whoever is signed in, or as the account the form asks for.
+foul joinByInvitation(request: WebRequest) -> WebRequest do
+  withInvitation(request) do |organization|
+    match visitor(request) do
+      Just(user) => confirm(request, organization, user)
+      None       => register(request, organization)
+    end
+  end
+end
+
+# Shows the sign-in form, for an invitation to somebody with an account.
+foul invitationSignInPage(request: WebRequest) -> WebRequest do
+  withInvitation(request) do |organization|
+    return request.redirect(address(request)) if visitor(request).set?
+
+    page(request, 200, Auth.joinSignin(address(request), organization.name, "", []))
+  end
+end
+
+# Signs somebody in, and joins them.
+foul signInByInvitation(request: WebRequest) -> WebRequest do
+  withInvitation(request) do |organization|
+    let email = request.field("email").or("")
+    match Authentication.signIn(email, request.field("password").or("")) do
+      Ok(token)       => enter(request, organization, token)
+      Error(problems) => page(request, 422, Auth.joinSignin(address(request), organization.name, email, problems))
+    end
+  end
+end
+
+private do
+  let address(request: WebRequest) -> String do
+    Config.RoutePaths.invitation.filled({
+      "token": request.param("token").or("")
+    })
+  end
+
+  # Goes on with the organization the link leads into, or says that it
+  # leads nowhere.
+  foul withInvitation(request: WebRequest, work: Organization -> WebRequest) -> WebRequest do
+    match Invitations.organizationFor(request.param("token").or("")) do
+      Ok(Just(organization)) => work(organization)
+      Ok(None)               => page(request, 404, Auth.uninvited)
+      Error(reason)          => do
+        IO.printError("slick: ${reason}")
+        request.plain(500, "Something went wrong. The server log says what.")
+      end
+    end
+  end
+
+  foul confirm(request: WebRequest, organization: Organization, user: User) -> WebRequest do
+    match Invitations.join(organization, user.id) do
+      Ok(_)         => admit(request, organization)
+      Error(reason) => page(request, 500, Auth.join(address(request), organization.name, user.shown, [reason]))
+    end
+  end
+
+  foul register(request: WebRequest, organization: Organization) -> WebRequest do
+    let name     = request.field("name").or("")
+    let email    = request.field("email").or("")
+    let password = request.field("password").or("")
+    match Authentication.signedUp(name, email, password, request.field("password_confirmation")) do
+      Ok(token)       => enter(request, organization, token)
+      Error(problems) => page(request, 422, Auth.joinRegister(address(request), organization.name, name, email, problems))
+    end
+  end
+
+  # Signs somebody in and joins them. The account is made by now: when
+  # joining fails they are signed in on the link's page, to try it again.
+  foul enter(request: WebRequest, organization: Organization, token: String) -> WebRequest do
+    let joined? = Authentication.current(Just(token))
+      .map { |user| Invitations.join(organization, user.id).ok? }
+      .or(false)
+    let onward = joined? then admit(request, organization) else request.redirect(address(request))
+    startSession(onward, token)
+  end
+
+  # Into #general, and into the lists of people others have open.
+  foul admit(request: WebRequest, organization: Organization) -> WebRequest do
+    hubFor(request).changed("${Metro.Id.serial}", "everyone")
+    request.redirect(Config.RoutePaths.channel.filled({
+      "organization": organization.slug,
+      "name": "general"
+    }))
+  end
+end

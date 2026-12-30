@@ -36,12 +36,19 @@ foul register(request) do
   end
 end
 
+# Hands the browser its session. `Secure` goes on the cookie when the
+# request arrived over HTTPS, as a proxy reports it.
+let startSession(request: WebRequest, token: String) -> WebRequest do
+  let secure? = request.header("X-Forwarded-Proto") == Just("https")
+  request.withCookie(Metro.Cookies.issued(
+    COOKIE,
+    token,
+    App.Services.Authentication.LIFETIME,
+    secure?
+  ))
+end
+
 private do
-  # Signed in: hand the browser its session and send it home. `Secure` goes
-  # on the cookie when the request arrived over HTTPS, as a proxy reports it.
-  entered : WebRequest -> String -> WebRequest
-  let entered(request, token) do
-    let secure? = request.header("X-Forwarded-Proto") == Just("https")
-    request.withCookie(Metro.Cookies.issued(COOKIE, token, App.Services.Authentication.LIFETIME, secure?)).redirect("/")
-  end
+  # Signed in: sent home with a session.
+  let entered(request: WebRequest, token: String) -> WebRequest = startSession(request, token).redirect("/")
 end

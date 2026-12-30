@@ -14,25 +14,22 @@ using App.Models.Organization, only: [OrganizationId]
 using App.Models.Ids, only: [UserId]
 using App.Models.Answer, only: [Answer]
 
-# `Answer` alone, as a value, is also the prelude's `Reply` constructor
-# (kexhq/kex#1023), so a query names the record in full.
-
 # Every answer in a conversation.
 foul inConversation(conversationId: ConversationId) -> [Answer] or! String do
-  return Database.select().from(DB.Schema.Answers.definition)
+  return Database.select().from(DB.Schema.Answers.table)
     .where(DB.Schema.Answers.conversationId == conversationId)
     .orderBy([:answered_at, :id])
-    .all(as: App.Models.Answer.Answer)
+    .all(as: Answer)
 end
 
 # Every answer, in an organization, to the forms somebody asked — a bot
 # reading what its own messages were answered with. Oldest first.
 foul askedBy(organizationId: OrganizationId, askerId: UserId) -> [Answer] or! String do
-  return Database.select().from(DB.Schema.Answers.definition)
+  return Database.select().from(DB.Schema.Answers.table)
     .where(DB.Schema.Answers.organizationId == organizationId)
     .where(DB.Schema.Answers.askerId == askerId)
     .orderBy([:answered_at, :id])
-    .all(as: App.Models.Answer.Answer)
+    .all(as: Answer)
 end
 
 # Records a person's answer to one form of a message. An earlier answer of
@@ -53,11 +50,11 @@ foul save(organizationId: OrganizationId, messageId: MessageId, conversationId: 
   }
   # The earlier answer and this one are swapped in one transaction.
   let swapped : Integer or! String = Database.transaction do
-    Database.delete(DB.Schema.Answers.definition)
+    Database.delete(DB.Schema.Answers.table)
       .where(DB.Schema.Answers.id == id)
       .run
       .try
-    Database.insert(DB.Schema.Answers.definition)
+    Database.insert(DB.Schema.Answers.table)
       .values(row)
       .run
   end

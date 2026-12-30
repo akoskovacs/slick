@@ -184,9 +184,11 @@ private do
 
   # The dialog, showing a bot's new token until it is closed.
   revealed : Tab -> String -> String -> Tab
-  let revealed(tab, name, token) = Tab {
-    ...opened(tab),
-    secret: token,
-    secretFor: name
-  }
+  let revealed(tab, name, token) do
+    Tab {
+      ...opened(tab),
+      secret: token,
+      secretFor: name
+    }
+  end
 end

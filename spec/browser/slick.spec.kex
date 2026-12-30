@@ -8,6 +8,7 @@ using Spec.Support, only: [populated]
 record BrowserFixture do
   base : String
   options : Shakespeare.Options
+  store : Harmat.Store.Store
 end
 
 let PASSWORD = "a long enough phrase"
@@ -27,8 +28,8 @@ foul withSlickServer(people?: Bool, work: BrowserFixture -> Any) -> Void do
     let hub = Process.spawn(Metro.Live.Hub.Hub {})
     let events = Process.spawn(App.Live.Events.Bus {})
     let statuses = Process.spawn(Presence {})
-    let probe = Config.Routes.routes(hub, events, statuses, [])
-    let site = Config.Routes.routes(hub, events, statuses, probe.rootSegments)
+    let probe = Config.Routes.connect(hub, events, statuses, [])
+    let site = Config.Routes.connect(hub, events, statuses, probe.rootSegments)
     let Ok(anyPort) = Net.Port.from(0)
     let endpoint = Net.Socket.TCP.Endpoint.loopback(anyPort)
     let Ok(server) = Net.HTTP.Server.start(endpoint, site.httpRouter)
@@ -40,7 +41,7 @@ foul withSlickServer(people?: Bool, work: BrowserFixture -> Any) -> Void do
     }
 
     let outcome = trying do
-      work(BrowserFixture { base: "http://127.0.0.1:${port}", options: options })
+      work(BrowserFixture { base: "http://127.0.0.1:${port}", options: options, store: store })
       Ok(())
     rescue |problem|
       Error("${problem}")
@@ -349,6 +350,58 @@ describe("Slick in a browser, organizing") do
         page.locator("#invite-email").fill("mal@example.com").try
         page.getByRole("button", "Invite").click().try
         Shakespeare.expect(page.locator(".manage-people .problem")).toHaveText("Mallory is already in Acme Corp.")
+        Ok(())
+      end
+    end
+  end
+
+  it("makes a link that somebody without an account joins by") do
+    withSlickServer(true) do |fixture|
+      Shakespeare.withPage(fixture.options) do |ada|
+        let zed = ada.newPage().try
+        signIn(ada, fixture.base, "ada@example.com").try
+        ada.locator(".rail button[title='Acme Corp']").click().try
+        ada.getByRole("button", "Manage people").click().try
+        ada.getByRole("button", "Create a link").click().try
+        Shakespeare.expect(ada.locator(".invitation textarea")).toBeVisible()
+        let message = ada.locator(".invitation textarea").value().try
+        let link = message.lines.find { |line| line.startsWith?("${fixture.base}/join/") }.or("")
+        assert(!link.empty?, "the message has the whole address: ${message}")
+        ada.getByRole("button", "Copy").click().try
+        Shakespeare.expect(ada.locator(".invitation [data-copy]")).toHaveText("Copied")
+
+        zed.goto(link).try
+        zed.locator("input[name=name]").fill("Zed").try
+        zed.locator("input[name=email]").fill("zed@example.com").try
+        zed.locator("input[name=password]").fill(PASSWORD).try
+        zed.locator("input[name=password_confirmation]").fill(PASSWORD).try
+        zed.locator("form.credentials button[type=submit]").click().try
+        Shakespeare.expect(zed.locator(".workspace[data-live-path='/acmecorp/channels/general']")).toHaveCount(1)
+        Shakespeare.expect(ada.locator(".manage-people .managed-people")).toContainText("Zed")
+        zed.close
+        Ok(())
+      end
+    end
+  end
+
+  it("suspends somebody, whose open tab is signed out at once") do
+    withSlickServer(true) do |fixture|
+      let suspect = with Harmat.Connection = fixture.store do
+        let Ok(Just((admin, _))) = DB.Repositories.Users.credentials("ada@example.com")
+        let Ok(_) = DB.Repositories.Grants.grant(App.Models.Grant.userOnServer(admin.id, App.Models.Grant.Admin))
+        let Ok(Just((bob, _))) = DB.Repositories.Users.credentials("bob@example.com")
+        bob
+      end
+      Shakespeare.withPage(fixture.options) do |ada|
+        let bob = ada.newPage().try
+        signIn(bob, fixture.base, "bob@example.com").try
+        signIn(ada, fixture.base, "ada@example.com").try
+        ada.locator("#account summary").click().try
+        ada.locator("#account a[href='/admin']").click().try
+        ada.locator("form[action='/admin/accounts/${suspect.id}/suspend'] button").click().try
+        Shakespeare.expect(ada.locator(".account").withText("bob@example.com")).toContainText("Suspended")
+        Shakespeare.expect(bob.locator(".welcome")).toContainText("You are signed out")
+        bob.close
         Ok(())
       end
     end

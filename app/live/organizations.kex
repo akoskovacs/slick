@@ -14,6 +14,7 @@ using App.Models.Ids, only: [UserId]
 using App.Models.Organization, only: [OrganizationId]
 using App.Models.Organization, as: Organization
 using DB.Repositories.Grants, as: Grants
+using DB.Repositories.Invitations, as: Invitations
 using DB.Repositories.Memberships, as: Memberships
 using DB.Repositories.Organizations, as: Organizations
 using DB.Repositories.Users, as: Users
@@ -80,6 +81,16 @@ foul invite(user, tab, email) do
       end
     end
   end
+end
+
+# Makes the link that lets whoever has it join the tab's organization, in
+# place of the one before; and turns it off. Only an administrator does.
+foul createInvitation(user: User, tab: Tab) -> Outcome do
+  changeInvitation(user, tab) { |id| Invitations.create(id, user.id).map { |_| () } }
+end
+
+foul revokeInvitation(user: User, tab: Tab) -> Outcome do
+  changeInvitation(user, tab) { |id| Invitations.revoke(id).map { |_| () } }
 end
 
 # Gives a person a role in the tab's organization. Only an administrator
@@ -164,6 +175,8 @@ on : String -> Event -> [String] -> Outcome
 foul on("organization-switch", event, _) = switch(event.user, event.tab, event.given("id").as(OrganizationId))
 foul on("organization-create", event, rootSegments) = create(event.user, event.tab, event.typed("name"), rootSegments)
 foul on("invite-send", event, _) = invite(event.user, event.tab, event.typed("email").lowerCase)
+foul on("invite-link-create", event, _) = createInvitation(event.user, event.tab)
+foul on("invite-link-revoke", event, _) = revokeInvitation(event.user, event.tab)
 foul on("role-set", event, _) do
   match Grant.roleFrom(event.given("role")) do
     Just(role) => setRole(event.user, event.tab, event.given("user").as(UserId), role)
@@ -172,3 +185,19 @@ foul on("role-set", event, _) do
 end
 foul on("member-remove", event, _) = removeMember(event.user, event.tab, event.given("user").as(UserId))
 foul on(_, event, _) = unchanged(event.tab)
+
+private do
+  # Does `work` on the link of the tab's organization, for an administrator.
+  foul changeInvitation(user: User, tab: Tab, work: OrganizationId -> Void or! String) -> Outcome do
+    if let Just(organization) = user.home(tab.organization)
+      if !user.canManage?(organization.id)
+        return refused(tab, PeopleDialog, "Only an administrator of ${organization.name} can invite people.")
+      end
+      match work(organization.id) do
+        Ok(_)         => return changed(Tab { ...tab, dialogProblem: "" })
+        Error(reason) => return refused(tab, PeopleDialog, reason)
+      end
+    end
+    unchanged(tab)
+  end
+end

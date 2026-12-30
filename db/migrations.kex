@@ -23,7 +23,11 @@
 #   db/migrate/N0021_add_groups.kex
 #   db/migrate/N0022_create_grants.kex
 #   db/migrate/N0023_retire_membership_tables.kex
-#   db/migrate/N0024_add_bot_access.kex           ← head
+#   db/migrate/N0024_add_bot_access.kex
+#   db/migrate/N0025_create_bot_operators.kex
+#   db/migrate/N0026_count_moments.kex
+#   db/migrate/N0027_create_invitations.kex
+#   db/migrate/N0028_add_suspensions.kex          ← head
 #
 # `N0001` is "number 1": the number keeps the folder in order, and the next
 # migration takes the next one. What decides the order a database runs them
@@ -49,8 +53,7 @@ module DB.Migrations
 
 using Harmat.Migration, as: Migration
 
-all : [Migration]
-let all = [
+let all -> [Migration] = [
   DB.Migrate.N0001CreateUsers.change,
   DB.Migrate.N0002CreateSessions.change,
   DB.Migrate.N0003AddUserNames.change,
@@ -76,5 +79,7 @@ let all = [
   DB.Migrate.N0023RetireMembershipTables.change,
   DB.Migrate.N0024AddBotAccess.change,
   DB.Migrate.N0025CreateBotOperators.change,
-  DB.Migrate.N0026CountMoments.change
+  DB.Migrate.N0026CountMoments.change,
+  DB.Migrate.N0027CreateInvitations.change,
+  DB.Migrate.N0028AddSuspensions.change
 ]

@@ -1,0 +1,131 @@
+using App.Models.Grant, as: Grant
+using App.Models.Ids, only: [UserId]
+using App.Models.User, only: [User]
+using App.Services.Authentication, as: Authentication
+using Metro.WebRequest, only: [WebRequest, build]
+using Spec.Support, only: [World, fresh, populated]
+
+# The administration of the server, over HTTP: Ada is its administrator.
+
+let HERE = [("Host", "slick.test"), ("Origin", "http://slick.test")]
+let PHRASE = "a long enough phrase"
+
+foul site -> Metro.Router.Router = Config.Routes.routes
+
+let text(response: WebRequest) -> String = response.payload.to(String).or("")
+let between(whole: String, before: String, after: String) -> String = whole.split(before).second.or("").split(after).first.or("")
+
+foul sessionOf(email: String) -> String = Authentication.signIn(email, PHRASE).or("")
+
+foul visit(session: String, address: String) -> WebRequest do
+  site.call(build("GET", address, [("Cookie", "slick_session=${session}")]))
+end
+
+foul act(session: String, address: String) -> WebRequest do
+  site.call(build("POST", address, HERE + [("Cookie", "slick_session=${session}")], ""))
+end
+
+foul administered -> World do
+  let world = populated()
+  let Ok(_) = DB.Repositories.Grants.grant(Grant.userOnServer(world.ada.id, Grant.Admin))
+  world
+end
+
+describe("The administration") do
+  it("is there for a server administrator only") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      Assert.equal(visit("", "/admin").outgoing.get("Location"), Just("/signin"))
+      let bob = sessionOf("bob@example.com")
+      Assert.equal(visit(bob, "/admin").code, 404)
+      Assert.equal(act(bob, "/admin/accounts/${world.bob.id}/promote").code, 404)
+      Assert.falsy(world.bob.serverAdmin?)
+
+      let page = visit(sessionOf("ada@example.com"), "/admin")
+      Assert.equal(page.code, 200)
+      Assert.truthy(text(page).contains?("bob@example.com"))
+      Assert.truthy(text(page).contains?("Acme Corp, Other"))
+    end
+  end
+
+  it("finds people by name or email") do
+    with Harmat.Connection = fresh() do
+      administered
+      let found = text(visit(sessionOf("ada@example.com"), "/admin?q=BOB"))
+      Assert.truthy(found.contains?("bob@example.com"))
+      Assert.falsy(found.contains?("eve@example.com"))
+    end
+  end
+
+  it("suspends somebody, who is signed out and stays out until restored") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let ada = sessionOf("ada@example.com")
+      let bob = sessionOf("bob@example.com")
+      Assert.equal(visit(bob, "/").code, 200)
+
+      let suspended = act(ada, "/admin/accounts/${world.bob.id}/suspend")
+      Assert.equal(suspended.outgoing.get("Location"), Just("/admin#${world.bob.id}"))
+      Assert.equal(visit(bob, "/").outgoing.get("Location"), Just("/signin"))
+      Assert.equal(Authentication.signIn("bob@example.com", PHRASE), Error([Authentication.SUSPENDED]))
+      Assert.equal(Authentication.signIn("bob@example.com", "not this one"), Error([Authentication.REFUSED]))
+
+      act(ada, "/admin/accounts/${world.bob.id}/restore")
+      Assert.equal(visit(sessionOf("bob@example.com"), "/").code, 200)
+    end
+  end
+
+  it("gives somebody a new password, shown once") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let bob = sessionOf("bob@example.com")
+      let reset = act(sessionOf("ada@example.com"), "/admin/accounts/${world.bob.id}/password")
+      let password = between(text(reset), "<code>", "</code>")
+      Assert.equal(password.count, 16)
+      Assert.truthy(visit(bob, "/").outgoing.get("Location").set?)
+      Assert.truthy(Authentication.signIn("bob@example.com", PHRASE).error?)
+      Assert.truthy(Authentication.signIn("bob@example.com", password).ok?)
+    end
+  end
+
+  it("makes administrators and takes it back, but never from oneself") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let ada = sessionOf("ada@example.com")
+      act(ada, "/admin/accounts/${world.bob.id}/promote")
+      Assert.truthy(world.bob.serverAdmin?)
+      act(ada, "/admin/accounts/${world.bob.id}/demote")
+      Assert.falsy(world.bob.serverAdmin?)
+
+      Assert.equal(act(ada, "/admin/accounts/${world.ada.id}/demote").code, 422)
+      Assert.equal(act(ada, "/admin/accounts/${world.ada.id}/suspend").code, 422)
+      Assert.truthy(world.ada.serverAdmin?)
+      Assert.equal(visit(ada, "/admin").code, 200)
+    end
+  end
+
+  it("suspends a bot, renews its token and deletes it") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let ada = sessionOf("ada@example.com")
+      let Ok((bot, token)) = world.bob.buildBot("".as(App.Models.Organization.OrganizationId), "helper")
+      let known? = { |spoken: String| App.Services.Bots.bearer(Just("Bearer ${spoken}")).set? }
+      Assert.truthy(text(visit(ada, "/admin/bots")).contains?("Belongs to Bob"))
+
+      act(ada, "/admin/accounts/${bot.id}/suspend")
+      Assert.falsy(known?(token))
+      act(ada, "/admin/accounts/${bot.id}/restore")
+      Assert.truthy(known?(token))
+
+      let renewed = between(text(act(ada, "/admin/bots/${bot.id}/token")), "<code>", "</code>")
+      Assert.falsy(known?(token))
+      Assert.truthy(known?(renewed))
+      # A person is not a bot to delete.
+      Assert.equal(act(ada, "/admin/bots/${world.bob.id}/remove").code, 422)
+
+      act(ada, "/admin/bots/${bot.id}/remove")
+      Assert.falsy(known?(renewed))
+      Assert.falsy(text(visit(ada, "/admin/bots")).contains?("helper"))
+    end
+  end
+end

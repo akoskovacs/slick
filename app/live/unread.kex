@@ -126,10 +126,12 @@ private do
   # How far this person has read in a conversation: since they joined,
   # where they never have.
   readTo : Conversation -> [Reading] -> Integer -> Integer
-  let readTo(conversation, marks, since) = marks
-    .find { |each| each.conversationId == conversation.id && each.threadId.empty? }
-    .map(&.readAt)
-    .or(since)
+  let readTo(conversation, marks, since) do
+    marks
+      .find { |each| each.conversationId == conversation.id && each.threadId.empty? }
+      .map(&.readAt)
+      .or(since)
+  end
 
   # When the newest of some messages was sent; 0 for none.
   newest : [Message] -> Integer
@@ -137,8 +139,10 @@ private do
 
   # Whether this person follows the thread a message starts.
   following? : [Reading] -> MessageId -> Bool
-  let following?(marks, threadId) = !threadId.empty? && marks.any? do |mark|
-    mark.threadId == threadId
+  let following?(marks, threadId) do
+    !threadId.empty? && marks.any? do |mark|
+      mark.threadId == threadId
+    end
   end
 
   # Notes how far somebody has read, if it is further than before.

@@ -1,0 +1,154 @@
+# The administration of the server: every account on it, people's and bots'.
+# Plain pages and forms, behind `App.Controllers.Application.administrators`.
+module App.Controllers.Admin
+
+using App.Controllers.Application, only: [eventsFor, hubFor, page, userFor]
+using App.Models.Grant, as: Grant
+using App.Models.Grant, only: [GrantResourceId]
+using App.Models.Ids, only: [UserId]
+using App.Models.Organization, only: [Organization]
+using App.Models.User, as: User
+using App.Models.User, only: [User]
+using App.Services.Administration, as: Administration
+using App.Views.Admin, as: Admin
+using DB.Repositories.Grants, as: Grants
+using DB.Repositories.Organizations, as: Organizations
+using DB.Repositories.Users, as: Users
+using Metro.WebRequest, only: [WebRequest]
+
+# Lists the people, or those whose name or email has `?q=` in it.
+foul peoplePage(request: WebRequest) -> WebRequest = showPeople(request, 200, Admin.Outcome {})
+
+# Lists the bots.
+foul botsPage(request: WebRequest) -> WebRequest = showBots(request, 200, Admin.Outcome {})
+
+foul suspendAccount(request: WebRequest) -> WebRequest do
+  finish(request, Administration.suspend(userFor(request), chosen(request)))
+end
+
+foul restoreAccount(request: WebRequest) -> WebRequest do
+  finish(request, Administration.restore(userFor(request), chosen(request)))
+end
+
+foul promotePerson(request: WebRequest) -> WebRequest do
+  finish(request, Administration.promote(userFor(request), chosen(request)))
+end
+
+foul demotePerson(request: WebRequest) -> WebRequest do
+  finish(request, Administration.demote(userFor(request), chosen(request)))
+end
+
+# Shows the new password in its answer, and nowhere after that.
+foul resetPassword(request: WebRequest) -> WebRequest do
+  match Administration.resetPassword(userFor(request), chosen(request)) do
+    Ok((user, password)) => do
+      refresh(request, user)
+      showPeople(request, 200, Admin.Outcome { secret: password, secretFor: "The new password of ${user.shown}" })
+    end
+    Error(reason)        => showPeople(request, 422, Admin.Outcome { problem: reason })
+  end
+end
+
+# Shows the new token in its answer, and nowhere after that.
+foul renewToken(request: WebRequest) -> WebRequest do
+  match Administration.renewToken(chosen(request)) do
+    Ok((bot, token)) => do
+      refresh(request, bot)
+      showBots(request, 200, Admin.Outcome { secret: token, secretFor: "The new token of ${bot.name}" })
+    end
+    Error(reason)    => showBots(request, 422, Admin.Outcome { problem: reason })
+  end
+end
+
+foul removeBot(request: WebRequest) -> WebRequest do
+  match Administration.removeBot(chosen(request)) do
+    Ok(bot)       => do
+      refresh(request, bot)
+      request.redirect(BOTS)
+    end
+    Error(reason) => showBots(request, 422, Admin.Outcome { problem: reason })
+  end
+end
+
+private do
+  let PEOPLE = "/admin"
+  let BOTS   = "/admin/bots"
+
+  let chosen(request: WebRequest) -> UserId = request.param("id").or("").as(UserId)
+
+  # Back to the list the account is in, at the account.
+  foul finish(request: WebRequest, done: User or! String) -> WebRequest do
+    match done do
+      Ok(user)      => do
+        refresh(request, user)
+        request.redirect("${user.bot? then BOTS else PEOPLE}#${user.id}")
+      end
+      Error(reason) => showPeople(request, 422, Admin.Outcome { problem: reason })
+    end
+  end
+
+  # Everybody's tabs ask again, the account's own among them, which finds
+  # itself signed out when it is. A bot has to connect again.
+  foul refresh(request: WebRequest, user: User) -> Void do
+    hubFor(request).changed("${Metro.Id.serial}", "everyone")
+    eventsFor(request).dismiss(user.id) if user.bot?
+  end
+
+  foul showPeople(request: WebRequest, status: Integer, outcome: Admin.Outcome) -> WebRequest do
+    let sought = request.query("q").or("").trim
+    let me = userFor(request)
+    let places = placesById
+    let administrators = User.serverAdmins.or([])
+    let direct = Grants.roleHolders(Grant.ServerResource, "".as(GrantResourceId), Grant.Admin).or([])
+    let people = Users.everyone
+      .or([])
+      .reject(&.bot?)
+      .filter { |user| "${user.shown} ${user.name} ${user.email}".lowerCase.contains?(sought.lowerCase) }
+      .map do |user|
+        Admin.Person {
+          key: user.id.as(String),
+          caption: user.shown,
+          mail: user.email,
+          places: places.get(user.id).or([]).join(", "),
+          me?: user.id == me.id,
+          administrator?: administrators.contains?(user.id),
+          removable?: direct.contains?(user.id),
+          suspended?: user.suspended?
+        }
+      end
+    page(request, status, Admin.people(me.shown, sought, people, outcome))
+  end
+
+  foul showBots(request: WebRequest, status: Integer, outcome: Admin.Outcome) -> WebRequest do
+    let everyone = Users.everyone.or([])
+    let organizations = Organizations.all.or([])
+    let places = placesById
+    let bots = everyone.filter(&.bot?).map do |bot|
+      Admin.Bot {
+        key: bot.id.as(String),
+        caption: bot.name,
+        owner: ownerOf(bot, everyone, organizations),
+        places: places.get(bot.id).or([]).join(", "),
+        suspended?: bot.suspended?
+      }
+    end
+    page(request, status, Admin.bots(userFor(request).shown, bots, outcome))
+  end
+
+  let ownerOf(bot: User, everyone: [User], organizations: [Organization]) -> String do
+    let person = everyone.find { |user| user.id == bot.ownerId }.map(&.shown)
+    let organization = organizations.find { |each| each.id == bot.ownerOrganizationId }.map(&.name)
+    person.or(organization.or("Nobody"))
+  end
+
+  # The names of the organizations each account is in, by its id.
+  foul placesById -> {UserId: [String]} do
+    let organizations = Organizations.all.or([])
+    let ids = organizations.map { |each| each.id.as(GrantResourceId) }
+    let grants = Grants.membersOf(Grant.OrganizationResource, ids).or({})
+    organizations.reduce({}) do |found, organization|
+      let members = grants.get(organization.id.as(GrantResourceId)).or([])
+      members.reduce(found) { |places, id| places.put(id, places.get(id).or([]) + [organization.name]) }
+    end
+  end
+end

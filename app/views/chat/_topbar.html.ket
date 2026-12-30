@@ -1,5 +1,5 @@
 ---
-params: [who: String, emblem: String, saying: String, set?: Bool, mine: String]
+params: [who: String, emblem: String, saying: String, set?: Bool, mine: String, administrator?: Bool]
 ---
 <header class="top">
   <span class="brand">Slick</span>
@@ -16,6 +16,9 @@ params: [who: String, emblem: String, saying: String, set?: Bool, mine: String]
         <button type="button" data-event="dialog-open" data-dialog="status"><% if set? %>Change your status…<% else %>Set a status…<% end %></button>
         <% if set? %>
           <button type="button" data-event="status-clear">Clear status</button>
+        <% end %>
+        <% if administrator? %>
+          <a href="/admin">Administration</a>
         <% end %>
         <form method="post" action="/signout"><button type="submit">Sign out</button></form>
       </div>

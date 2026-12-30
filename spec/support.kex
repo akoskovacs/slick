@@ -43,7 +43,7 @@ end
 # The people and organizations of `World`, made the way people make them.
 foul populated() -> World do
   let statuses = Process.spawn(Presence {})
-  let probe = Config.Routes.routes(Process.spawn(Metro.Live.Hub.Hub {}), Process.spawn(App.Live.Events.Bus {}), statuses, [])
+  let probe = Config.Routes.connect(Process.spawn(Metro.Live.Hub.Hub {}), Process.spawn(App.Live.Events.Bus {}), statuses, [])
   let unpeopled = World {
     statuses: statuses,
     rootSegments: probe.rootSegments,

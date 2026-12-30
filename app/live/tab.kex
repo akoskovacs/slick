@@ -52,14 +52,16 @@ end
 make Tab do
   # The tab with nothing open over the conversation: no form, no dialog,
   # no message left from the last thing tried. Everything else it keeps.
-  let closed -> Tab = Tab {
-    ...this,
-    retitling?: false,
-    dialog: NoDialog,
-    dialogProblem: "",
-    notice: "",
-    secret: "",
-    secretFor: "",
-    failure: ""
-  }
+  let closed -> Tab do
+    Tab {
+      ...this,
+      retitling?: false,
+      dialog: NoDialog,
+      dialogProblem: "",
+      notice: "",
+      secret: "",
+      secretFor: "",
+      failure: ""
+    }
+  end
 end

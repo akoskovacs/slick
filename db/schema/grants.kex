@@ -2,14 +2,13 @@
 # db/migrate/N0022_create_grants.kex and docs/permissions.md.
 module DB.Schema.Grants
 
+using Harmat.Table, as: Table
 using App.Models.Grant, only: [Grant]
 using App.Models.Grant, as: Grant
-using Harmat.Table, as: Table
-using Harmat.Table, only: [Definition]
 
 # Known while compiling: a query over this table is written then.
 compiled do
-  let definition = Table.define :grants do |t|
+  let table = Table.define :grants do |t|
     t.text(:id, primaryKey: true)
     t.text(:subject_type, oneOf: Harmat.Column.choices(Type.of(Grant.UserSubject)))
     t.text(:subject_id)
@@ -19,10 +18,10 @@ compiled do
     t.bigint(:granted_at, default: 0)
   end
 
-  let id = definition.textColumn(:id)
-  let subjectType = definition.textColumn(:subject_type)
-  let subjectId = definition.textColumn(:subject_id)
-  let resourceType = definition.textColumn(:resource_type)
-  let resourceId = definition.textColumn(:resource_id)
-  let role = definition.textColumn(:role)
+  let id           = table.textColumn(:id)
+  let subjectType  = table.textColumn(:subject_type)
+  let subjectId    = table.textColumn(:subject_id)
+  let resourceType = table.textColumn(:resource_type)
+  let resourceId   = table.textColumn(:resource_id)
+  let role         = table.textColumn(:role)
 end

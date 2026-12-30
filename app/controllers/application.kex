@@ -66,39 +66,58 @@ foul visitor(request) = App.Services.Authentication.current(request.cookie(COOKI
 
 # Lets a signed-in request through, noting who it is; sends anyone else to
 # sign in.
-foul signedIn() -> Plug = plug do |request|
-  match visitor(request) do
-    Just(user) => request.assign(:user, user)
-    None => request.redirect("/signin")
+foul signedIn() -> Plug do
+  plug do |request|
+    match visitor(request) do
+      Just(user) => request.assign(:user, user)
+      None => request.redirect("/signin")
+    end
+  end
+end
+
+# Lets a server administrator through, noting who it is. To anyone else
+# there is nothing here.
+foul administrators -> Plug do
+  plug do |request|
+    match visitor(request) do
+      Just(user) => user.serverAdmin? then request.assign(:user, user) else request.plain(404, "Not found")
+      None       => request.redirect("/signin")
+    end
   end
 end
 
 # The reverse, for the sign-in and registration pages.
-foul signedOut() -> Plug = plug do |request|
-  visitor(request).set? then request.redirect("/") else request
+foul signedOut() -> Plug do
+  plug do |request|
+    visitor(request).set? then request.redirect("/") else request
+  end
 end
 
 # Lets a bot through by its token, noting which bot. No cookie is read on
 # this side of the application, so there is no request another site could
 # forge and no origin to check.
-foul bearer() -> Plug = plug do |request|
-  match App.Services.Bots.bearer(request.header("Authorization")) do
-    Just(bot) => request.assign(:user, bot)
-    None => request.json(401, {"error": "Send a bot's token as: Authorization: Bearer <token>"})
+foul bearer() -> Plug do
+  plug do |request|
+    match App.Services.Bots.bearer(request.header("Authorization")) do
+      Just(bot) => request.assign(:user, bot)
+      None => request.json(401, {"error": "Send a bot's token as: Authorization: Bearer <token>"})
+    end
   end
 end
 
 # The same, for a WebSocket: a client that cannot send a header — Kex's
 # among them — sends the token in the address instead, as ?token=<token>.
-foul socketBearer() -> Plug = plug do |request|
-  let fromHeader = App.Services.Bots.bearer(request.header("Authorization"))
-  let fromAddress = App.Services.Bots.bearer(Just("Bearer ${request.query("token").or("").trim}"))
-  let found = match fromHeader do
-    Just(bot) => Just(bot)
-    None => fromAddress
-  end
-  match found do
-    Just(bot) => request.assign(:user, bot)
-    None => request.json(401, {"error": "Send a bot's token as: Authorization: Bearer <token>, or /api/events?token=<token>"})
+foul socketBearer() -> Plug do
+  plug do |request|
+    let fromHeader = App.Services.Bots.bearer(request.header("Authorization"))
+    let fromAddress = App.Services.Bots.bearer(Just("Bearer ${request.query("token").or("").trim}"))
+    let found = match fromHeader do
+      Just(bot) => Just(bot)
+      None => fromAddress
+    end
+    match found do
+      Just(bot) => request.assign(:user, bot)
+      None => request.json(401, {"error": "Send a bot's token as: Authorization: Bearer <token>, or /api/events?token=<token>"})
+    end
   end
 end

@@ -1,0 +1,15 @@
+---
+params: [address: String, who: String, problems: [String]]
+---
+<% if !problems.empty? %>
+<ul class="failure" role="alert">
+  <% problems.map do |problem| %>
+    <li><%= problem %></li>
+  <% end %>
+</ul>
+<% end %>
+<form method="post" action="<%= address %>" class="credentials">
+  <p class="hint">You are signed in as <strong><%= who %></strong>.</p>
+  <button type="submit" class="primary">Join</button>
+</form>
+<p class="switch"><a href="/">Not now</a></p>

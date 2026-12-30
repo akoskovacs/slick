@@ -24,12 +24,13 @@ foul open -> Harmat.Store.Store or! String do
 end
 
 # Opens the database a request string names, as a spec does with its own.
-foul openAt(address: String) -> Harmat.Store.Store or! String
-  = Harmat.Store.open(
+foul openAt(address: String) -> Harmat.Store.Store or! String do
+  Harmat.Store.open(
     address,
     tables: DB.Schema.tables,
     migrations: DB.Migrations.all
   )
+end
 
 # The request string, or why there is none.
 dsn : String or! String

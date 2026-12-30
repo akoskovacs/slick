@@ -18,6 +18,9 @@ let LIFETIME = 2592000
 # What is said for every failed sign-in, whichever half was wrong.
 let REFUSED = "That email and password do not match an account."
 
+# What is said to somebody suspended, once their password was right.
+let SUSPENDED = "Your account is suspended. An administrator can let you in again."
+
 # Creates an account and signs it in. The session token, or what was wrong.
 register : String -> String -> String -> String or! [String]
 foul register(name, email, password) = signedUp(name, email, password, None)
@@ -51,7 +54,10 @@ foul signIn(email, password) do
       return Error([REFUSED])
     end
     # A bot has no password, and no way in through this door.
-    Ok(Just((user, stored))) => !user.bot? && Metro.Auth.Password.matches?(password, stored) then admitted(user.id) else Error([REFUSED])
+    Ok(Just((user, stored))) => do
+      return Error([REFUSED]) if user.bot? || !Metro.Auth.Password.matches?(password, stored)
+      user.suspended? then Error([SUSPENDED]) else admitted(user.id)
+    end
   end
 end
 
@@ -68,8 +74,8 @@ foul current(Just(token)) do
         return None
       end
       match Users.find(userId) do
-        Ok(found) => found
-        Error(_) => None
+        Ok(Just(user)) => user.suspended? then None else Just(user)
+        _              => None
       end
     end
     _ => None

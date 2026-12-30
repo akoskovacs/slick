@@ -178,17 +178,21 @@ end
 
 # The tab, told that a file did not upload, and why.
 refuseUpload : Tab -> String -> String -> Outcome
-let refuseUpload(tab, filename, reason) = unchanged(Tab {
-  ...tab,
-  failure: "${filename} was not uploaded: ${reason}"
-})
+let refuseUpload(tab, filename, reason) do
+  unchanged(Tab {
+    ...tab,
+    failure: "${filename} was not uploaded: ${reason}"
+  })
+end
 
 # Takes a file waiting in the message box back out of it.
 detach : Tab -> AttachmentId -> Outcome
-let detach(tab, id) = unchanged(Tab {
-  ...tab,
-  pending: tab.pending.reject { |each| each == id }
-})
+let detach(tab, id) do
+  unchanged(Tab {
+    ...tab,
+    pending: tab.pending.reject { |each| each == id }
+  })
+end
 
 # What this part answers, of the events config/live.kex routes to it, by
 # their whole names; any other does nothing.

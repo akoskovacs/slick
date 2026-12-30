@@ -10,11 +10,13 @@ type Outcome = (Tab, Bool)
 
 # A dialog left open, saying what was wrong with its last try.
 refused : Tab -> Dialog -> String -> Outcome
-let refused(tab, dialog, problem) = (Tab {
-  ...tab.closed,
-  dialog: dialog,
-  dialogProblem: problem
-}, false)
+let refused(tab, dialog, problem) do
+  (Tab {
+    ...tab.closed,
+    dialog: dialog,
+    dialogProblem: problem
+  }, false)
+end
 
 # The conversation's pane, saying what went wrong.
 failed : Tab -> String -> Outcome
