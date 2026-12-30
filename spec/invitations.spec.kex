@@ -1,7 +1,7 @@
 using App.Live.Tab, only: [Tab, PeopleDialog]
 using Harmat.Database, as: Database
 using Metro.WebRequest, only: [WebRequest, build]
-using Spec.Support, only: [World, stepped, shown, fresh, populated, registered]
+using Spec.Support, only: [World, createLink, fresh, populated, registered, shown, stepped]
 
 # The link into an organization: made in a tab, used over HTTP.
 
@@ -9,14 +9,6 @@ let HERE = [("Host", "slick.test"), ("Origin", "http://slick.test")]
 let ZED = "name=Zed&email=zed%40example.com&password=correct+horse&password_confirmation=correct+horse"
 
 foul site -> Metro.Router.Router = Config.Routes.routes
-
-# The address of a new link into Acme Corp, made by Ada in a tab.
-foul createLink(world: World) -> String do
-  let managing = Tab { ...world.acme, dialog: PeopleDialog }
-  let (after, _) = stepped(world, world.ada, managing, [("event", "invite-link-create")])
-  let found = shown(world, world.ada, after).split("data-path=\"").second.or("")
-  found.split("\"").first.or("")
-end
 
 let text(response: WebRequest) -> String = response.payload.to(String).or("")
 let cookie(response: WebRequest) -> String = response.outgoing.get("Set-Cookie").or("").split(";").first.or("")

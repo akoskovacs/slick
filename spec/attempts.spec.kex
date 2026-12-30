@@ -1,0 +1,117 @@
+using App.Services.Attempts, only: [Attempts]
+using App.Services.Attempts, as: Attempts
+using Metro.WebRequest, only: [WebRequest, build]
+using Spec.Support, only: [createLink, fresh, populated]
+
+# How often a password may be tried: the count itself, then over HTTP.
+
+let HERE = [("Host", "slick.test"), ("Origin", "http://slick.test")]
+let PHRASE = "a long enough phrase"
+
+let text(response: WebRequest) -> String = response.payload.to(String).or("")
+
+foul submit(site: Metro.Router.Router, address: String, cookie: String, form: String) -> WebRequest do
+  site.call(build("POST", address, HERE + [("Cookie", cookie)], form))
+end
+
+foul signIn(site: Metro.Router.Router, cookie: String, email: String, password: String) -> WebRequest do
+  submit(site, "/signin", cookie, "email=${email}%40example.com&password=${password.replace(" ", "+")}")
+end
+
+# The cookies a response sets, as the browser sends them back.
+let cookies(response: WebRequest, name: String) -> String do
+  response.outgoing.getAll("Set-Cookie")
+    .map { |line| line.split(";").first.or("") }
+    .find { |pair| pair.startsWith?("${name}=") }
+    .or("")
+end
+
+# The address of a new link into Acme Corp, made by Ada in a tab.
+describe("App.Services.Attempts") do
+  it("lets a few through, then has each wait longer, up to a minute") do
+    let attempts = Process.spawn(Attempts {})
+    (1..Attempts.FREE).each do |_|
+      Assert.equal(attempts.begin("bob", 1000), Ok(0))
+    end
+    Assert.equal(attempts.begin("bob", 1000), Ok(2))
+    Assert.equal(attempts.begin("bob", 1001), Ok(1))
+    Assert.equal(attempts.begin("eve", 1001), Ok(0))
+
+    # Being told to wait does not lengthen the wait.
+    Assert.equal(attempts.begin("bob", 1002), Ok(0))
+    Assert.equal(attempts.begin("bob", 1002), Ok(4))
+    Assert.equal([5, 6, 9, 10, 40].map { |count| Attempts.pause(count) }, [2, 4, 32, 60, 60])
+  end
+
+  it("forgets the wrong ones after a right one, or a quiet while") do
+    let attempts = Process.spawn(Attempts {})
+    (1..Attempts.FREE).each { |_| attempts.begin("bob", 1000) }
+    attempts.succeeded("bob")
+    Assert.equal(attempts.begin("bob", 1000), Ok(0))
+    Assert.equal(attempts.begin("bob", 1000), Ok(0))
+
+    (1..Attempts.FREE).each { |_| attempts.begin("eve", 1000) }
+    Assert.equal(attempts.begin("eve", 1000 + Attempts.FORGOTTEN), Ok(0))
+    Assert.equal(attempts.begin("eve", 1000 + Attempts.FORGOTTEN), Ok(0))
+  end
+end
+
+describe("Signing in after wrong passwords") do
+  it("waits, for an email somebody has and for one nobody has") do
+    with Harmat.Connection = fresh() do
+      populated()
+      let site = Config.Routes.routes
+      ["bob", "nobody"].each do |name|
+        (1..Attempts.FREE).each do |_|
+          Assert.equal(signIn(site, "", name, "wrong").code, 422)
+        end
+        let refused = signIn(site, "", name, PHRASE)
+        Assert.equal(refused.code, 429)
+        Assert.truthy(text(refused).contains?("Too many attempts. Try again in"))
+        Assert.equal(cookies(refused, "slick_session"), "")
+      end
+      # Spelling the email otherwise is no way around it.
+      Assert.equal(signIn(site, "", "BOB", PHRASE).code, 429)
+      Assert.equal(signIn(site, "", "eve", PHRASE).code, 303)
+    end
+  end
+
+  it("counts a browser its owner has signed in on apart") do
+    with Harmat.Connection = fresh() do
+      populated()
+      let site = Config.Routes.routes
+      let known = cookies(signIn(site, "", "bob", PHRASE), "slick_browser")
+      Assert.falsy(known.empty?)
+      (1..Attempts.FREE).each { |_| signIn(site, "", "bob", "wrong") }
+      Assert.equal(signIn(site, "", "bob", PHRASE).code, 429)
+      Assert.equal(signIn(site, "slick_browser=made.up", "bob", PHRASE).code, 429)
+      Assert.equal(signIn(site, known, "bob", PHRASE).code, 303)
+
+      # It is known for Bob only, and guessing on it waits as well.
+      (1..Attempts.FREE).each { |_| signIn(site, "", "eve", "wrong") }
+      Assert.equal(signIn(site, known, "eve", PHRASE).code, 429)
+      (1..Attempts.FREE).each { |_| signIn(site, known, "bob", "wrong") }
+      Assert.equal(signIn(site, known, "bob", PHRASE).code, 429)
+    end
+  end
+
+  it("waits on an invitation's page and on the page to change a password too") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let site = Config.Routes.routes
+      let session = cookies(signIn(site, "", "ada", PHRASE), "slick_session")
+      let link = createLink(world)
+      let guess = "email=bob%40example.com&password=wrong"
+      (1..Attempts.FREE).each do |_|
+        Assert.equal(submit(site, "${link}/signin", "", guess).code, 422)
+      end
+      Assert.equal(submit(site, "${link}/signin", "", guess).code, 429)
+
+      let change = "current=wrong&password=another+long+one&password_confirmation=another+long+one"
+      (1..Attempts.FREE).each do |_|
+        Assert.equal(submit(site, "/password", session, change).code, 422)
+      end
+      Assert.equal(submit(site, "/password", session, change).code, 429)
+    end
+  end
+end

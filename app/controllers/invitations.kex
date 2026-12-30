@@ -3,7 +3,7 @@
 # a POST joins, so that opening a link changes nothing.
 module App.Controllers.Invitations
 
-using App.Controllers.Accounts, only: [startSession]
+using App.Controllers.Accounts, only: [authenticate, startSession]
 using App.Controllers.Application, only: [page, hubFor, visitor]
 using App.Models.Organization, only: [Organization]
 using App.Models.User, only: [User]
@@ -46,9 +46,9 @@ end
 foul signInByInvitation(request: WebRequest) -> WebRequest do
   withInvitation(request) do |organization|
     let email = request.field("email").or("")
-    match Authentication.signIn(email, request.field("password").or("")) do
-      Ok(token)       => enter(request, organization, token)
-      Error(problems) => page(request, 422, Auth.joinSignin(address(request), organization.name, email, problems))
+    match authenticate(request, email, request.field("password").or("")) do
+      Ok(token)                 => enter(request, organization, token)
+      Error((status, problems)) => page(request, status, Auth.joinSignin(address(request), organization.name, email, problems))
     end
   end
 end

@@ -61,6 +61,35 @@ foul signIn(email, password) do
   end
 end
 
+# What a browser is given once somebody has signed in on it, to be known by
+# when they sign in again: random text, and proof that it is from here. The
+# proof is made with the stored password, so a new password ends it.
+foul recognition(token: String) -> String? do
+  let user = match current(Just(token)) do
+    Just(found) => found
+    None        => return None
+  end
+  match Users.credentials(user.email) do
+    Ok(Just((_, stored))) => do
+      let label = Metro.Auth.Token.fresh()
+      Just("${label}.${proof(label, stored)}")
+    end
+    _                     => None
+  end
+end
+
+# What wrong passwords for an email are counted under. A browser its owner
+# has signed in on has a count of its own, so that somebody guessing
+# elsewhere does not make them wait. An email nobody has is counted too:
+# waiting tells nobody which exist.
+foul countedUnder(email: String, recognized: String?) -> String do
+  let address = App.Forms.Credentials.normalized(email)
+  let given = recognized.or("")
+  return "browser ${given}" if !given.empty? && recognized?(address, given)
+
+  "email ${Metro.Auth.Token.digest(address)}"
+end
+
 # Changes somebody's own password, once they have given the one they have,
 # and signs them out everywhere but in the session of `token`.
 foul changePassword(user: User, given: String, password: String, confirmation: String, token: String) -> Void or! [String] do
@@ -112,6 +141,19 @@ end
 private do
   foul now() -> Integer do
     return Metro.Clock.seconds()
+  end
+
+  let proof(label: String, stored: String) -> String = Metro.Auth.Token.digest("${label}:${stored}")
+
+  foul recognized?(address: String, given: String) -> Bool do
+    match (given.split("."), Users.credentials(address)) do
+      # The digests are compared, not what they are of: how long it takes
+      # says nothing about the proof.
+      ([label, shown], Ok(Just((_, stored)))) => do
+        Metro.Auth.Token.digest(shown) == Metro.Auth.Token.digest(proof(label, stored))
+      end
+      _                                       => false
+    end
   end
 
   foul replacePassword(id: UserId, password: String, token: String) -> Integer or! String do

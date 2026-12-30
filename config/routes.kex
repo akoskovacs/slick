@@ -1,7 +1,7 @@
 # Every address the application answers, and who gets as far as answering.
 #
-#   :application   the hub, the statuses board, the events bus and the live
-#                  routes, on every request
+#   :application   the hub, the statuses board, the events bus, the count of
+#                  wrong passwords and the live routes, on every request
 #   :browser       no request from another site; nothing kept by a cache
 #   :members       signed in, or sent to sign in
 #   :administrators  a server administrator, or 404
@@ -18,6 +18,7 @@ module Config.Routes
 using Metro.Live.Hub, only: [Hub]
 using Metro.Live.Presence, only: [Presence]
 using App.Live.Events, only: [Bus]
+using App.Services.Attempts, only: [Attempts]
 using Metro.Plugs, only: [providing]
 using Metro.Router, only: [define, get, live, pipeline, post, put, scope, static]
 # Actions are named bare, and so imported by name: a reference through the
@@ -49,8 +50,9 @@ end
 foul connect(hub: Server<Hub>, events: Server<Bus>, statuses: Server<Presence>, rootSegments: [String]) -> Metro.Router.Router do
   # Which part of Slick answers an event from a tab (config/live.kex).
   let parts = Config.Live.routes(rootSegments)
+  let attempts = Process.spawn(Attempts {})
   define do
-    pipeline(:application, [providing(:hub, hub), providing(:statuses, statuses), providing(:events, events), providing(:live, parts)])
+    pipeline(:application, [providing(:hub, hub), providing(:statuses, statuses), providing(:events, events), providing(:attempts, attempts), providing(:live, parts)])
     pipeline(:browser, [App.Controllers.Application.hardened, Metro.Plugs.sameOrigin, Metro.Plugs.unstored])
     pipeline(:members, [App.Controllers.Application.signedIn()])
     pipeline(:administrators, [App.Controllers.Application.administrators])

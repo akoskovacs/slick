@@ -58,7 +58,9 @@ client-side application: the browser shows markup and sends events.
   it is not a message, and cannot be typed.
 - **Accounts.** Registration and sign-in with hashed passwords and
   server-side sessions that last thirty days. Changing a password signs
-  every other session out.
+  every other session out. After five wrong passwords each further attempt
+  waits, from two seconds up to a minute. A browser its owner has signed in
+  on is counted apart, so guessing elsewhere does not keep them waiting.
 - **Administration.** At `/admin`, a server administrator suspends and restores
   accounts, resets passwords, names other administrators, and looks after
   every bot and its token. Settings there say who can make an

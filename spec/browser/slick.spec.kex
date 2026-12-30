@@ -157,6 +157,27 @@ describe("Slick in a browser, signing in") do
     end
   end
 
+  it("makes somebody guessing passwords wait, and not the browser they are known on") do
+    withSlickServer(true) do |fixture|
+      Shakespeare.withPage(fixture.options) do |bob|
+        signIn(bob, fixture.base, "bob@example.com").try
+        bob.locator("#account summary").click().try
+        bob.locator("form[action='/signout'] button").click().try
+        Shakespeare.expect(bob.locator("form.credentials")).toBeVisible()
+
+        let guesser = bob.newPage().try
+        guesser.goto("${fixture.base}/signin").try
+        # All at once: the first five are tried, and the others told to wait.
+        let codes = guesser.evaluate("Promise.all([1, 2, 3, 4, 5, 6, 7].map(n => fetch('/signin', { method: 'POST', body: new URLSearchParams({ email: 'bob@example.com', password: 'guess ' + n }) }).then(answer => answer.status))).then(all => all.sort().join(' '))").try
+        assert("${codes}" == "422 422 422 422 422 429 429", "guesses were answered ${codes}")
+
+        signIn(bob, fixture.base, "bob@example.com").try
+        guesser.close
+        Ok(())
+      end
+    end
+  end
+
   it("signs out and requires signing in again") do
     withSlickServer(true) do |fixture|
       Shakespeare.withPage(fixture.options) do |page|

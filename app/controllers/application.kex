@@ -11,6 +11,7 @@ using Metro.WebRequest, only: [WebRequest, Plug, plug]
 using Metro.Live.Hub, only: [Hub]
 using Metro.Live.Presence, only: [Presence]
 using App.Live.Events, only: [Bus]
+using App.Services.Attempts, only: [Attempts]
 using App.Models.User, only: [User]
 
 # The cookie a session's token travels in.
@@ -38,6 +39,12 @@ eventsFor : WebRequest -> Server<Bus>
 foul eventsFor(request) do
   let Just(found) = request.assigned(:events)
   return found
+end
+
+# The count of wrong passwords.
+foul attemptsFor(request: WebRequest) -> Server<Attempts> do
+  let Just(found) = request.assigned(:attempts)
+  found
 end
 
 # Which part of Slick answers an event from a tab (config/live.kex).

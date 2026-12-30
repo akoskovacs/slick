@@ -91,3 +91,11 @@ foul said(world: World, user: User, body: String) -> String do
     .last
     .or("")
 end
+
+# The address of a new link into Acme Corp, made by Ada in a tab.
+foul createLink(world: World) -> String do
+  let managing = Tab { ...world.acme, dialog: App.Live.Tab.PeopleDialog }
+  let (after, _) = stepped(world, world.ada, managing, [("event", "invite-link-create")])
+  let found = shown(world, world.ada, after).split("data-path=\"").second.or("")
+  found.split("\"").first.or("")
+end
