@@ -341,15 +341,30 @@ on main, or on a tag like `v1.2.3`, it publishes the image.
 
 A tag also makes a GitHub release: its notes name the published image
 tags, the Kex toolchain, and the Harmat and Metro releases the build
-resolved. To cut one:
-
-```sh
-git tag -a v0.1.0 -m "Slick 0.1.0" && git push origin v0.1.0
-```
+resolved.
 
 ```sh
 script/smoke.sh http://localhost:4000   # against any running Slick
 ```
+
+## Releasing
+
+[Changesets](https://github.com/kexhq/changesets) keeps the version, the
+changelog and the releases. Describe a change that matters to whoever runs
+Slick, and commit the file this writes with it:
+
+```sh
+tey change --bump patch --message "What changed"     # or minor, or major
+```
+
+Once that is on main and CI has passed, a release pull request opens. It
+raises the version and writes `CHANGELOG.md`; merging it makes the tag and the
+GitHub release, and CI then publishes that version's image.
+`tey release --preview true` shows what the next release would be. On Linux,
+add `--unconfined` to these commands.
+
+It needs **Allow GitHub Actions to create and approve pull requests**, in the
+repository's settings under Actions, General.
 
 ## Layout
 

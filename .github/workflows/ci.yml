@@ -16,7 +16,7 @@
 #            release whose notes name the published image tags, the Kex
 #            toolchain, and the Harmat and Metro releases the build resolved
 #
-# To cut one: `git tag -a v0.1.0 -m "Slick 0.1.0" && git push origin v0.1.0`.
+# Changesets cuts one: see changesets.yml, and "Releasing" in the README.
 #
 # Set on the repository (Settings → Secrets and variables → Actions):
 #
@@ -143,9 +143,10 @@ jobs:
   publish:
     name: Publish the image
     needs: [test, docker]
-    # A push is to main or of a release tag (see `on`); a pull request never
+    # A push is to main or of a release tag (see `on`), and changesets.yml starts
+    # this by hand on the tag of a release it made; a pull request never
     # publishes.
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -201,7 +202,7 @@ jobs:
     needs: [publish]
     # Tags only: a push to main publishes the image, but only a version
     # tag makes a release page for it.
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -226,12 +227,18 @@ jobs:
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
           previous="$(git tag --sort=-v:refname | grep -x -v "$tag" | head -1 || true)"
-          gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
-            -f tag_name="$tag" ${previous:+-f previous_tag_name="$previous"} \
-            --jq .body > notes.md
+          # Changesets wrote the notes of a release it made; they are kept, and
+          # the images added (once, also when this runs again).
+          if gh release view "$tag" --json body --jq .body > written.md; then
+            sed '/^## Images/,$d' written.md > notes.md
+          else
+            gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+              -f tag_name="$tag" ${previous:+-f previous_tag_name="$previous"} \
+              --jq .body > notes.md
+          fi
           kex="$(jq -r .toolchain.kex_requirement tey.lock | sed 's/^>= //')"
-          harmat="$(jq -r .packages.harmat.resolved tey.lock)"
-          metro="$(jq -r .packages.metro.resolved tey.lock)"
+          harmat="$(jq -r '.packages.harmat.resolved | sub("^refs/tags/"; "")' tey.lock)"
+          metro="$(jq -r '.packages.metro.resolved | sub("^refs/tags/"; "")' tey.lock)"
           {
             echo
             echo "## Images"
@@ -253,5 +260,9 @@ jobs:
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
-          gh release create "$tag" --title "Slick ${tag#v}" \
-            --notes-file notes.md --target "$GITHUB_SHA"
+          if gh release view "$tag" > /dev/null; then
+            gh release edit "$tag" --notes-file notes.md
+          else
+            gh release create "$tag" --title "Slick ${tag#v}" \
+              --notes-file notes.md --target "$GITHUB_SHA"
+          fi
