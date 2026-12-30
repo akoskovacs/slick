@@ -11,7 +11,7 @@ params: [colleague: Colleague]
     <input type="hidden" name="user" value="<%= colleague.key %>">
     <select name="role" aria-label="Role for <%= colleague.caption %>">
       <option value="member"<% if colleague.member? %> selected<% end %>>Member</option>
-      <option value="admin"<% if colleague.admin? %> selected<% end %>>Administrator</option>
+      <option value="admin"<% if colleague.admin? %> selected<% end %>>Organization administrator</option>
       <option value="read_only"<% if colleague.readOnly? %> selected<% end %>>Read-only</option>
     </select>
     <button type="submit" class="visually-hidden">Save role for <%= colleague.caption %></button>

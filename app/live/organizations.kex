@@ -111,8 +111,8 @@ foul setRole(user, tab, personId, role) do
       let profile = managingPeople then tab else Tab { ...tab.closed, profile: personId }
       if !user.canManage?(organization.id)
         return managingPeople
-          then unchanged(Tab { ...tab, dialogProblem: "Only an administrator can change a member's role." })
-          else unchanged(Tab { ...profile, failure: "Only an administrator can change a member's role." })
+          then unchanged(Tab { ...tab, dialogProblem: "Only an organization administrator can change a member's role." })
+          else unchanged(Tab { ...profile, failure: "Only an organization administrator can change a member's role." })
       end
       let was = organization.roleOf(personId)
       if !was.set?
@@ -122,8 +122,8 @@ foul setRole(user, tab, personId, role) do
       end
       if role != Grant.Admin && was == Just(Grant.Admin) && organization.admins.count <= 1 && !user.serverAdmin?
         return managingPeople
-          then unchanged(Tab { ...tab, dialogProblem: "The last administrator cannot be demoted." })
-          else unchanged(Tab { ...profile, failure: "The last administrator cannot be demoted." })
+          then unchanged(Tab { ...tab, dialogProblem: "The last organization administrator cannot be demoted." })
+          else unchanged(Tab { ...profile, failure: "The last organization administrator cannot be demoted." })
       end
 
       let grant = Grant.userOnOrganization(personId, organization.id, role)
@@ -147,8 +147,8 @@ foul removeMember(user: User, tab: Tab, personId: UserId, bus: Server<App.Live.E
       let away = managingPeople then tab else Tab { ...tab.closed, profile: "".as(UserId) }
       if !user.canManage?(organization.id)
         return managingPeople
-          then unchanged(Tab { ...tab, dialogProblem: "Only an administrator can remove a member." })
-          else unchanged(Tab { ...away, failure: "Only an administrator can remove a member." })
+          then unchanged(Tab { ...tab, dialogProblem: "Only an organization administrator can remove a member." })
+          else unchanged(Tab { ...away, failure: "Only an organization administrator can remove a member." })
       end
       let was = organization.roleOf(personId)
       if !was.set?
@@ -158,8 +158,8 @@ foul removeMember(user: User, tab: Tab, personId: UserId, bus: Server<App.Live.E
       end
       if was == Just(Grant.Admin) && organization.admins.count <= 1 && !user.serverAdmin?
         return managingPeople
-          then unchanged(Tab { ...tab, dialogProblem: "The last administrator cannot be removed." })
-          else unchanged(Tab { ...away, failure: "The last administrator cannot be removed." })
+          then unchanged(Tab { ...tab, dialogProblem: "The last organization administrator cannot be removed." })
+          else unchanged(Tab { ...away, failure: "The last organization administrator cannot be removed." })
       end
 
       match shutOut(personId, organization.id, bus) do

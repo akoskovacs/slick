@@ -4,7 +4,7 @@
 #   tey db:migrate  run the migrations this database has not run
 #   tey db:rollback undo the newest migration; `tey db:rollback 3` undoes three
 #   tey db:seed     migrate, then plant what a new database starts with
-#   tey admin <email>  make somebody a server administrator
+#   tey admin <email>  make somebody a server administrator, in development
 #   tey console     the application in Kex's REPL (config/console.init)
 #
 # METRO_ENV says where this is running, and PORT and HOST move the listener
@@ -26,8 +26,19 @@ foul seed(store: Harmat.Store.Store) -> Void do
   end
 end
 
-# Makes the account registered with an email a server administrator: how a
-# new server gets its first. They make the others, at /admin.
+# Sees to it that a server with people on it has an administrator, and says
+# who became one. On a new server it is whoever registers first.
+foul appointAdministrator -> Void do
+  match App.Services.Administration.appointFounder do
+    Ok(Just(user)) => IO.printLine("${user.email} is now the server administrator: they created the oldest organization.")
+    Ok(None)       => ()
+    Error(reason)  => IO.printError("slick: no administrator: ${reason}")
+  end
+end
+
+# Makes the account registered with an email a server administrator, to try
+# things in development. A server needs no command for its first, and they
+# make the others at /admin.
 foul makeAdministrator(email: String) -> Void do
   match DB.Repositories.Users.credentials(App.Forms.Credentials.normalized(email)) do
     Ok(Just((user, _))) => match DB.Repositories.Grants.grant(Grant.userOnServer(user.id, Grant.Admin)) do
@@ -52,7 +63,11 @@ main(args) do
             match args.first do
               Just("seed")  => seed(store)
               Just("admin") => makeAdministrator(args.second.or(""))
-              _             => Metro.Application.run("Slick", args, store) { Config.Routes.routes }
+              _             => Metro.Application.run("Slick", args, store) do
+                # The migrations have run, and nobody is served yet.
+                appointAdministrator
+                Config.Routes.routes
+              end
             end
           end
         end
