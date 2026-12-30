@@ -66,7 +66,11 @@ jobs:
       - name: Install the ODBC drivers and ripgrep
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends unixodbc libsqliteodbc ripgrep
+          sudo apt-get install -y --no-install-recommends unixodbc unixodbc-dev libsqliteodbc ripgrep
+
+      # The Erlang of setup-tey comes without its ODBC program.
+      - name: Build Erlang's ODBC program
+        run: sh script/setup-odbc.sh db/odbc
 
       - name: Let git fetch the private dependencies
         env:
