@@ -109,7 +109,7 @@ manage organizations across the server; Ada administers Acme.
 | `tey console` | the application in Kex's REPL, its queries logged (`config/console.init`) |
 | `tey test` | the specs, apart from the browser's |
 | `tey test:browser` | the browser specs, in a headless Chrome |
-| `tey test:watch` | the browser specs in a visible Chrome, paced to watch |
+| `tey test:inspect` | the browser specs in a visible Chrome, slowed down to follow |
 | `tey odbc` | build Erlang's ODBC port program into `db/odbc`, once |
 | `tey dev` | the server, and the bot in `SLICK_BOT_DIR` beside it when that is set; Ctrl-C stops all of them |
 
@@ -118,16 +118,16 @@ dependencies and ODBC port program set up as above, run them with:
 
 ```sh
 tey test:browser
-tey test:watch                                    # watch in Chrome
-tey test:watch -- --only "creates a team and adds somebody to it"
+tey test:inspect                                  # follow them in Chrome
+tey test:inspect -- --only "creates a team and adds somebody to it"
 ```
 
 `tey test` alone runs only the specs in `spec/`, not those in `spec/browser/`.
 
 The browser dependency is a pinned Shakespeare release. To try a change to
 Shakespeare first, point `package.kex` at the adjacent checkout with
-`tey("shakespeare", path: "../shakespeare")`. In watch mode a failed test leaves Chrome open for inspection until Enter is
-pressed in the terminal.
+`tey("shakespeare", path: "../shakespeare")`. When a test fails in
+`tey test:inspect`, Chrome stays open until Enter is pressed in the terminal.
 
  `tey dev` (script/dev.sh) takes `HOST` and `PORT` as `tey server` does, and
  `BOT_OPERATORS`, the Slick ids of the people who may allow the bot's tools

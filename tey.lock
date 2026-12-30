@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "workspace": {"members": {"slick": "."}, "manifest_fingerprint": "001694bdb07a61d01dddfd4d241ae7b62dfa7fe4d162e653ceb517c6edcd705a"},
+  "workspace": {"members": {"slick": "."}, "manifest_fingerprint": "fdc2ffcffa093c9ae3b321ddf5e40c2e0ee9f0cd6662ed8fffc5c6ac4234ac55"},
   "toolchain": {"kex": "0.4.1", "kex_requirement": ">= 0.4.0", "otp": 29, "otp_requirement": ""},
   "packages": {
     "harmat": {"version": "0.4.0", "source": "git", "git": "https://github.com/kexhq/harmat", "resolved": "v0.4.0", "commit": "5f8542361bb3b31847ad8d5d55bb0801ca7f703a", "subdir": ".", "path": "", "sha256": "14dca071cfe14e430c21ae4c333dc399a29a255c1e59407f92cdf89e7e065991", "groups": [], "dependencies": [], "plugins": {"harmat": "e814519349d9bc6158e6dea50d58aa87d068450254e48daca770411ef2de9949"}, "workspace": false},
