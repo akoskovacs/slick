@@ -50,6 +50,13 @@ foul revoke(grantId: GrantId) -> Integer or! String do
     .run
 end
 
+# Takes several grants back at once.
+foul revokeEach(grantIds: [GrantId]) -> Integer or! String do
+  return Database.delete(DB.Schema.Grants.table)
+    .where(DB.Schema.Grants.id.in(grantIds))
+    .run
+end
+
 # Every grant one subject holds.
 foul heldBy(subjectType: GrantSubjectType, subjectId: GrantSubjectId) -> [Grant] or! String do
   return Database.select().from(DB.Schema.Grants.table)

@@ -123,4 +123,21 @@ describe("An invitation's link") do
       Assert.equal(site.call(build("GET", link)).code, 200)
     end
   end
+
+  it("is turned off with somebody's removal, and their own bots go with them") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let link = createLink(world)
+      let Ok((bot, token)) = world.bob.buildBot("".as(App.Models.Organization.OrganizationId), "helper")
+      let Ok(_) = DB.Repositories.Memberships.add(world.acme.organization, bot.id)
+      let channels = { site.call(build("GET", "/api/acmecorp/channels", [("Authorization", "Bearer ${token}")])).code }
+      Assert.equal(channels(), 200)
+
+      let managing = Tab { ...world.acme, dialog: PeopleDialog }
+      let (after, _) = stepped(world, world.ada, managing, [("event", "member-remove"), ("user", world.bob.id.as(String))])
+      Assert.truthy(after.notice.contains?("link is turned off too"))
+      Assert.falsy(channels() == 200)
+      Assert.equal(site.call(build("GET", link)).code, 404)
+    end
+  end
 end

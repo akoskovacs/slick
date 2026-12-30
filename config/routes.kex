@@ -51,7 +51,7 @@ foul connect(hub: Server<Hub>, events: Server<Bus>, statuses: Server<Presence>, 
   let parts = Config.Live.routes(rootSegments)
   define do
     pipeline(:application, [providing(:hub, hub), providing(:statuses, statuses), providing(:events, events), providing(:live, parts)])
-    pipeline(:browser, [Metro.Plugs.sameOrigin, Metro.Plugs.unstored])
+    pipeline(:browser, [App.Controllers.Application.hardened, Metro.Plugs.sameOrigin, Metro.Plugs.unstored])
     pipeline(:members, [App.Controllers.Application.signedIn()])
     pipeline(:administrators, [App.Controllers.Application.administrators])
     pipeline(:guests, [App.Controllers.Application.signedOut()])

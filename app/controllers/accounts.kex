@@ -19,6 +19,8 @@ end
 signOut : WebRequest -> WebRequest
 foul signOut(request) do
   App.Services.Authentication.signOut(request.cookie(COOKIE))
+  # The tabs still open on this session ask again, and find it ended.
+  hubFor(request).changed("${Metro.Id.serial}", "everyone")
   return request.withCookie(Metro.Cookies.cleared(COOKIE)).redirect("/signin")
 end
 

@@ -135,8 +135,7 @@ end
 
 # Takes a person out of the tab's organization. Only an administrator does
 # it, and not to the last one.
-removeMember : User -> Tab -> UserId -> Outcome
-foul removeMember(user, tab, personId) do
+foul removeMember(user: User, tab: Tab, personId: UserId, bus: Server<App.Live.Events.Bus>) -> Outcome do
   match user.home(tab.organization) do
     None => return unchanged(tab)
     Just(organization) => do
@@ -159,8 +158,8 @@ foul removeMember(user, tab, personId) do
           else unchanged(Tab { ...away, failure: "The last administrator cannot be removed." })
       end
 
-      match Grants.revoke(Grant.idForUserOnOrganization(personId, organization.id)) do
-        Ok(_) => return changed(Tab { ...away, notice: "They are no longer in ${organization.name}." })
+      match shutOut(personId, organization.id, bus) do
+        Ok(linked?) => return changed(Tab { ...away, notice: "They are no longer in ${organization.name}.${linked? then " Its invitation link is turned off too." else ""}" })
         Error(reason) => return managingPeople
           then unchanged(Tab { ...tab, dialogProblem: reason })
           else unchanged(Tab { ...away, failure: reason })
@@ -183,10 +182,24 @@ foul on("role-set", event, _) do
     None => unchanged(event.tab)
   end
 end
-foul on("member-remove", event, _) = removeMember(event.user, event.tab, event.given("user").as(UserId))
+foul on("member-remove", event, _) = removeMember(event.user, event.tab, event.given("user").as(UserId), event.bus)
 foul on(_, event, _) = unchanged(event.tab)
 
 private do
+  # Takes somebody out of an organization, and every way back in with them:
+  # their own bots, and the link they may have. Whether there was a link.
+  foul shutOut(personId: UserId, organizationId: OrganizationId, bus: Server<App.Live.Events.Bus>) -> Bool or! String do
+    let bots = Users.botsOf(personId).try
+    Harmat.Database.transaction do
+      let gone = [personId] + bots.map(&.id)
+      Grants.revokeEach(gone.map { |id| Grant.idForUserOnOrganization(id, organizationId) }).try
+      Invitations.revoke(organizationId).map { |count| count > 0 }
+    end.map do |linked?|
+      bots.each { |bot| bus.dismiss(bot.id) }
+      linked?
+    end
+  end
+
   # Does `work` on the link of the tab's organization, for an administrator.
   foul changeInvitation(user: User, tab: Tab, work: OrganizationId -> Void or! String) -> Outcome do
     if let Just(organization) = user.home(tab.organization)

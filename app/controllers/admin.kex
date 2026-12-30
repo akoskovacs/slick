@@ -108,10 +108,12 @@ private do
   end
 
   # Everybody's tabs ask again, the account's own among them, which finds
-  # itself signed out when it is. A bot has to connect again.
+  # itself signed out when it is. A bot has to connect again, and so do the
+  # bots of a person, who may have been suspended.
   foul refresh(request: WebRequest, user: User) -> Void do
     hubFor(request).changed("${Metro.Id.serial}", "everyone")
-    eventsFor(request).dismiss(user.id) if user.bot?
+    let bots = user.bot? then [user] else Users.botsOf(user.id).or([])
+    bots.each { |bot| eventsFor(request).dismiss(bot.id) }
   end
 
   foul showPeople(request: WebRequest, status: Integer, outcome: Admin.Outcome) -> WebRequest do

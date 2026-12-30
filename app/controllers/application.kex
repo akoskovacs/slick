@@ -60,6 +60,20 @@ end
 page : WebRequest -> Integer -> String -> WebRequest
 foul page(request, status, markup) = request.html(status, Metro.Assets.marked(markup, "public", ["/app.css", "/app.js"]))
 
+# What a browser is told of every page: to run no script but the
+# application's own, never to show it inside another site, to take files for
+# what they are said to be, and not to tell other sites the address, which
+# may be an invitation's.
+let hardened -> Plug do
+  plug do |request|
+    request
+      .withHeader("Content-Security-Policy", "script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+      .withHeader("X-Frame-Options", "DENY")
+      .withHeader("X-Content-Type-Options", "nosniff")
+      .withHeader("Referrer-Policy", "same-origin")
+  end
+end
+
 # Who a request's session cookie says is asking.
 visitor : WebRequest -> User?
 foul visitor(request) = App.Services.Authentication.current(request.cookie(COOKIE))
