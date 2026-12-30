@@ -1,9 +1,9 @@
 # Whether Slick builds, its specs pass, and its container runs — and, once
 # they do on main or on a release tag, the image published.
 #
-#   test     with the Kex that setup-tey installs: tey install, tey build, tey test
+#   test     in the Kex toolchain image: tey install, tey build, tey test
 #            (the specs keep their data in SQLite files), then the browser
-#            specs in the runner's Chrome; when one fails, the evidence
+#            specs in Debian's Chromium; when one fails, the evidence
 #            Shakespeare saved (screenshot, page HTML, address) is attached
 #   docker   docker compose builds the image and starts it beside PostgreSQL;
 #            script/smoke.sh then uses it from outside, before and after a
@@ -22,7 +22,7 @@
 #
 #   DEPENDENCIES_TOKEN   secret: a token that can read the repositories
 #                        package.kex names, for as long as they are private
-#   KEX_IMAGE            variable, optional: the image Slick's is built on, when it
+#   KEX_IMAGE            variable, optional: the Kex toolchain image, when it
 #                        is not ghcr.io/kexhq/kex:0.4.1
 name: CI
 
@@ -41,8 +41,6 @@ permissions:
   contents: read
 
 env:
-  # The Kex the specs run on, and the image Slick's is built on: change both.
-  KEX_VERSION: 0.4.1
   KEX_IMAGE: ${{ vars.KEX_IMAGE || 'ghcr.io/kexhq/kex:0.4.1' }}
 
 jobs:
@@ -50,27 +48,23 @@ jobs:
     name: Build and specs
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    container:
+      image: ${{ vars.KEX_IMAGE || 'ghcr.io/kexhq/kex:0.4.1' }}
     env:
+      TEY_CACHE: /github/home/.cache/tey
       # The SQLite ODBC driver by the name Debian registers it under: the
       # specs make their databases with it.
       SQLITE_DRIVER: SQLite3
-      CHROME_PATH: /usr/bin/google-chrome
+      CHROME_PATH: /usr/bin/chromium
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: kexhq/setup-tey@v1
-        with:
-          kex-version: ${{ env.KEX_VERSION }}
-
-      # ripgrep is for script/check-precompiled-queries.sh.
-      - name: Install the ODBC drivers and ripgrep
+      # procps: Shakespeare's supervisor watches its parent with `ps`, and
+      # stops a stuck browser with `pkill`.
+      - name: Install git, the ODBC drivers and Chromium
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends unixodbc unixodbc-dev libsqliteodbc ripgrep
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates jq ripgrep unixodbc libsqliteodbc chromium fonts-liberation procps
 
-      # The Erlang of setup-tey comes without its ODBC program.
-      - name: Build Erlang's ODBC program
-        run: sh script/setup-odbc.sh db/odbc
+      - uses: actions/checkout@v4
 
       - name: Let git fetch the private dependencies
         env:
