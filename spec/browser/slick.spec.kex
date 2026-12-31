@@ -13,6 +13,30 @@ end
 
 let PASSWORD = "a long enough phrase"
 
+# Three pictures, drawn in the page and put in the message box.
+let PICTURES = `
+  (() => {
+    const files = new DataTransfer();
+    [["a.png", 1600, 900, "#4a7"], ["b.png", 900, 1400, "#47a"], ["c.png", 120, 80, "#a74"]].forEach(([name, wide, high, colour]) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = wide;
+      canvas.height = high;
+      const pen = canvas.getContext("2d");
+      pen.fillStyle = colour;
+      pen.fillRect(0, 0, wide, high);
+      pen.fillStyle = "white";
+      pen.font = high / 4 + "px sans-serif";
+      pen.fillText(name, wide / 8, high / 2);
+      const bytes = Uint8Array.from(atob(canvas.toDataURL("image/png").split(",")[1]), (each) => each.charCodeAt(0));
+      files.items.add(new File([bytes], name, { type: "image/png" }));
+    });
+    const picked = document.querySelector(".pane .attach input");
+    picked.files = files.files;
+    picked.dispatchEvent(new Event("change", { bubbles: true }));
+    return files.files.length;
+  })()
+`
+
 foul withSlickServer(people?: Bool, work: BrowserFixture -> Any) -> Void do
   let scratch = FS.Directory.createTemporary("slick-browser").or("")
   assert(!scratch.empty?, "test database directory should be created")
@@ -303,6 +327,37 @@ describe("Slick in a browser, messages") do
         page.locator(".pane button[data-event='view-messages']").click().try
         Shakespeare.expect(page.locator(".pane .composer textarea[name=body]")).toBeVisible()
         Ok(())
+      end
+    end
+  end
+
+  it("opens pictures in a viewer that zooms and turns to the others") do
+    with Metro.Storage = Metro.Storage.inMemory do
+      withSlickServer(true) do |fixture|
+        Shakespeare.withPage(fixture.options) do |page|
+          signIn(page, fixture.base, "bob@example.com").try
+          openChannel(page, "pictures").try
+          page.evaluate(PICTURES).try
+          Shakespeare.expect(page.locator(".composer .queued")).toHaveCount(3)
+          page.locator(".pane .composer button.send").click().try
+          Shakespeare.expect(page.locator(".pane a[data-picture]")).toHaveCount(3)
+
+          page.locator(".pane a[data-picture='b.png']").click().try
+          Shakespeare.expect(page.locator(".viewer .viewer-about strong")).toHaveText("b.png")
+          Shakespeare.expect(page.locator(".viewer img:not(.coming)")).toBeVisible()
+          page.locator(".viewer [data-does=in]").click().try
+          Shakespeare.expect(page.locator(".viewer-stage.zoomed")).toHaveCount(1)
+          page.locator(".viewer [data-does=next]").click().try
+          Shakespeare.expect(page.locator(".viewer .viewer-about strong")).toHaveText("c.png")
+          Shakespeare.expect(page.locator(".viewer-stage.zoomed")).toHaveCount(0)
+          Shakespeare.expect(page.locator(".viewer [data-does=next][disabled]")).toHaveCount(1)
+          page.locator(".viewer").press("ArrowLeft").try
+          page.locator(".viewer").press("ArrowLeft").try
+          Shakespeare.expect(page.locator(".viewer .viewer-about strong")).toHaveText("a.png")
+          page.locator(".viewer [data-does=close]").click().try
+          Shakespeare.expect(page.locator(".viewer[open]")).toHaveCount(0)
+          Ok(())
+        end
       end
     end
   end

@@ -2,7 +2,7 @@
 params: [file: Enclosure]
 ---
 <% if file.picture? %>
-  <a class="attachment picture" href="<%= file.link %>" target="_blank" rel="noopener">
+  <a class="attachment picture" href="<%= file.link %>" target="_blank" rel="noopener" data-picture="<%= file.caption %>" data-about="<%= file.sender %> · <%= file.weight %>">
     <img src="<%= file.link %>" alt="<%= file.caption %>" loading="lazy">
   </a>
 <% else %>

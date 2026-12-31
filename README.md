@@ -32,7 +32,8 @@ client-side application: the browser shows markup and sends events.
   on its conversation until the thread is opened.
 - **Files.** Drop files anywhere on a conversation, paste them, or pick them
   with 📎: they wait in the message box and go with the next message, with
-  or without words. Pictures show in the message; everything sent into a
+  or without words. Pictures show in the message, and open in a viewer
+  that zooms and turns to the ones before and after; everything sent into a
   conversation is in its **Files** tab, with previews of pictures and the
   start of text files. A file is only ever served to who may read where it
   was sent. They are kept by `Metro.Storage`, in `storage/` unless set.
