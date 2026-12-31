@@ -14,7 +14,6 @@ record Crew do
   description : String = ""
   # "3 members".
   tally : String
-  synced? : Bool = false
   # Whether whoever is looking is in it.
   mine? : Bool = false
   # Whether whoever is looking may change it.
@@ -60,7 +59,7 @@ let pane(tab, user, sidebar) do
             action: "profile-open",
             subject: "user",
             badged: person.bot? then "BOT" else "",
-            removal: !team.managed? && sidebar.administrator then "team-remove" else "",
+            removal: sidebar.administrator then "team-remove" else "",
             removing: "Take ${person.shown} out of the team"
           })]
         end.or([])
@@ -85,7 +84,6 @@ let pane(tab, user, sidebar) do
           name: team.name,
           description: team.description,
           tally: count == 1 then "1 member" else "${count} members",
-          synced?: team.managed?,
           mine?: team.includes?(user.id),
           manager?: sidebar.administrator
         },

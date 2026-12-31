@@ -1,6 +1,5 @@
 using App.Live.Tab, only: [Tab]
-using App.Models.User, only: [User]
-using Spec.Support, only: [World, stepped, shown, fresh, populated, said]
+using Spec.Support, only: [stepped, shown, fresh, populated, said]
 using App.Models.Message, only: [MessageId]
 
 # Messages and threads from a tab. Each example starts from a world of its

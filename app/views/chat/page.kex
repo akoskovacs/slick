@@ -44,7 +44,7 @@ record Sidebar do
   people : [User] = []
   online : [String] = []
   bots : [User] = []
-  # The link into the organization: only while its people are managed.
+  # The link into the organization: only while its people are administered.
   invitation : Invitation? = None
   operators : {String: [String]} = {}
   drafts : [Draft] = []

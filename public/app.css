@@ -108,53 +108,9 @@ button.quiet { border-color: transparent; background: transparent; color: var(--
 .notice { background: var(--accent-soft); }
 .failure { background: var(--owed-soft); color: var(--owed); }
 
-.summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-}
-
-.total {
-  padding: 1.1rem 1.25rem;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.total h2 { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
-.total .currency { padding: 0.05rem 0.4rem; border-radius: 5px; background: var(--accent-soft); color: var(--accent); }
-.total .net { margin: 0.2rem 0 0.7rem; font-size: 1.9rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.total dl { margin: 0; }
-.total dl div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.15rem 0; font-size: 0.9rem; }
-.total dt { color: var(--muted); }
-.total dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
-
 .empty { margin: 0; padding: 0.9rem 1rem; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius); }
 
-.kind { margin-top: 1.75rem; }
-.kind-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem; }
-
-.holdings { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
-.holding {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 0.25rem 1.25rem;
-  padding: 0.8rem 1rem;
-}
-.holding + .holding { border-top: 1px solid var(--line); }
-.what { min-width: 0; }
-.where { margin-left: 0.5rem; font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
-.where:empty { display: none; }
-
-.facts { list-style: none; margin: 0.15rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; font-size: 0.85rem; color: var(--muted); }
-.facts:empty { display: none; }
-.notes { margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--muted); font-style: italic; overflow-wrap: anywhere; }
-
-.worth { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
-.worth.owed { color: var(--owed); }
 .actions { display: flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
-.confirm { font-size: 0.9rem; font-weight: 600; }
 
 /* The add/edit form is a dialog over the page. The page behind it does not
    scroll while it is open. */
@@ -180,11 +136,8 @@ body:has(.backdrop) { overflow: hidden; }
   border-radius: var(--radius);
   box-shadow: 0 18px 50px rgb(0 0 0 / 0.3);
 }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.9rem 1rem; margin-top: 0.9rem; }
 .field { display: flex; flex-direction: column; gap: 0.2rem; }
-.field.wide { grid-column: 1 / -1; }
 .label { font-size: 0.85rem; font-weight: 600; }
-.required { margin-left: 0.15rem; color: var(--owed); }
 .hint { font-size: 0.78rem; color: var(--muted); }
 .problem { font-size: 0.8rem; color: var(--owed); }
 
@@ -198,34 +151,15 @@ input, textarea {
   color: var(--ink);
 }
 textarea { resize: vertical; }
-.field.invalid input, .field.invalid textarea { border-color: var(--owed); }
-
-.preview {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.3rem 1.25rem;
-  margin-top: 1rem;
-  padding: 0.7rem 0.9rem;
-  border-radius: 8px;
-  background: var(--accent-soft);
-}
-.preview-worth { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.preview .facts { margin: 0; color: var(--ink); }
-
-.form-actions { display: flex; gap: 0.5rem; margin-top: 1rem; }
 
 @media (max-width: 40rem) {
   .backdrop { padding: 0; }
   .editor { min-height: 100%; border-radius: 0; border: 0; }
-  .holding { grid-template-columns: minmax(0, 1fr) auto; }
   .actions { grid-column: 1 / -1; }
-  .total .net { font-size: 1.55rem; }
 }
 
 .who { display: flex; align-items: center; gap: 0.9rem; font-size: 0.85rem; color: var(--muted); }
 .who form { margin: 0; }
-.email { overflow-wrap: anywhere; }
 
 .auth { max-width: 24rem; padding-top: 4rem; }
 .auth h1 { margin: 0.4rem 0 1.2rem; font-size: 1.5rem; letter-spacing: -0.01em; }
@@ -234,10 +168,6 @@ textarea { resize: vertical; }
 .credentials button { align-self: flex-start; }
 .switch { margin-top: 1rem; font-size: 0.9rem; color: var(--muted); }
 a { color: var(--accent); }
-
-@media (max-width: 40rem) {
-  .who .email { display: none; }
-}
 
 /* --- Slick: the whole window, the way Slack lays it out --------------------- */
 
@@ -292,7 +222,6 @@ body.chat .brand { font-size: 1.05rem; font-weight: 900; }
 .search:hover { background: rgba(255, 255, 255, 0.26); border-color: transparent; color: #fff; }
 body.chat .who { justify-self: end; color: var(--rail-ink); }
 body.chat .who .status { color: var(--rail-ink); }
-body.chat .who .email { color: var(--rail-strong); font-weight: 700; }
 body.chat .who button { color: var(--rail-ink); padding: 0.1rem 0.5rem; }
 body.chat .who button:hover { color: var(--rail-strong); border-color: var(--rail-line); }
 
@@ -482,7 +411,6 @@ body.chat main > .failure { margin: 0; border-radius: 0; padding: 0.4rem 1rem; }
 .detail input, .detail textarea { font: inherit; font-weight: 400; }
 .detail textarea { resize: vertical; }
 .details-form .choice { display: flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; }
-.detail.locked input, .detail.locked textarea { background: var(--hover); color: var(--muted); cursor: not-allowed; }
 .profile-body .actions { margin: 1rem 0; }
 .profile-body .details { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 1rem; margin: 0; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 0.9rem; }
 .profile-body .details dt { color: var(--muted); font-weight: 700; }
@@ -673,11 +601,6 @@ body.chat .editor { width: min(28rem, 100%); background: var(--pane); color: var
 /* --- Presence and statuses --------------------------------------------------- */
 
 .people .entry.online::before { background: #2bac76; border-color: #2bac76; opacity: 1; }
-.entry.me { white-space: nowrap; }
-.entry.me::before {
-  content: ""; display: inline-block; width: 0.55rem; height: 0.55rem; margin: 0 0.5rem 0.05rem 0.1rem;
-  border: 1.5px solid #2bac76; background: #2bac76; border-radius: 50%;
-}
 .emblem { cursor: default; }
 .byline .emblem { margin-left: 0.15rem; font-size: 0.9rem; }
 .presets { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.8rem; }
@@ -770,16 +693,14 @@ body.chat .menu-items button:hover, body.chat .menu-items a:hover { background: 
 
 /* Messages, or the files view. */
 .pane > .heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.3rem 1rem; }
-/* Keep the title and view buttons on one row with either embedded header version. */
+/* The title and the view buttons on one row. */
 .heading-row { display: contents; }
-.pane > .heading .topic, .pane > .heading .topic-form, .pane > .heading .conversation-options { grid-column: 1 / -1; }
+.pane > .heading .topic, .pane > .heading .topic-form { grid-column: 1 / -1; }
 .heading-row h1 { grid-column: 1; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .views { grid-column: 2; grid-row: 1; justify-self: end; display: flex; gap: 0.15rem; margin: 0; max-width: 100%; overflow-x: auto; }
 .view { border: 0; border-radius: 6px; padding: 0.15rem 0.6rem; flex-shrink: 0; white-space: nowrap; background: transparent; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
 .view:hover { background: var(--hover); }
 .view.current { background: var(--hover); color: var(--ink); }
-/* Older running templates mark Messages active on the Settings view as well. */
-.views:has([data-event="settings"].current) [data-event="messages"] { background: transparent; color: var(--muted); }
 .view .tally { margin-left: 0.15rem; font-size: 0.75rem; color: var(--muted); }
 .files { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 1rem 1.25rem; }
 .settings-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; background: var(--hover); }
@@ -835,8 +756,6 @@ select:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 
 /* Keep administrative controls secondary to the conversation and profile. */
 .membership { margin: 0.25rem 0; color: var(--muted); font-size: 0.85rem; }
-.conversation-options summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; }
-.conversation-options { margin-top: 0.3rem; }
 .bot-access { display: flex; align-items: end; gap: 0.5rem; padding: 0.75rem 0; max-width: 30rem; }
 .bot-access label { flex: 1; min-width: 0; font-size: 0.85rem; }
 .bot-access select { width: 100%; }

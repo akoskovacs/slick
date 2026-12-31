@@ -12,7 +12,6 @@ compiled do
     t.text(:handle)
     t.text(:name)
     t.text(:description, default: "")
-    t.text(:external_id, default: "")
     t.text(:created_by, default: "")
     t.bigint(:created_at)
   end
@@ -20,5 +19,4 @@ compiled do
   let id             = table.textColumn(:id)
   let organizationId = table.textColumn(:organization_id)
   let handle         = table.textColumn(:handle)
-  let externalId     = table.textColumn(:external_id)
 end

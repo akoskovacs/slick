@@ -1,5 +1,5 @@
 ---
-params: [heading: String, lead: String, verb: String, whose: String, rows: String, nicknamed?: Bool, problem: String, synced?: Bool]
+params: [heading: String, lead: String, verb: String, whose: String, rows: String, nicknamed?: Bool, problem: String]
 ---
 <div class="backdrop">
   <section class="editor" id="editor" role="dialog"
@@ -13,9 +13,6 @@ params: [heading: String, lead: String, verb: String, whose: String, rows: Strin
         <input type="checkbox" name="show_nickname" value="yes"<% if nicknamed? %> checked<% end %>>
         Go by the nickname: show it instead of the name
       </label>
-      <% if synced? %>
-        <p class="hint">🔒 Kept in sync from your organization's directory: change it there.</p>
-      <% end %>
       <% if !problem.empty? %>
         <p class="problem" role="alert"><%= problem %></p>
       <% end %>

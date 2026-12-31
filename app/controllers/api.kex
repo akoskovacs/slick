@@ -91,10 +91,9 @@ using DB.Repositories.Users, as: Users
 # The most messages one request is given.
 let MOST = 200
 
-# The longest a status stands without being said again, the longest it may
-# be asked to, and the longest it may be.
+# How long a status stands without being said again, in seconds, and the
+# longest it may be.
 let STATUS_SECONDS = 30
-let STATUS_MOST = 300
 let STATUS_LONGEST = 80
 
 whoami : WebRequest -> WebRequest

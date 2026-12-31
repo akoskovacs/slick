@@ -57,14 +57,6 @@ foul revokeEach(grantIds: [GrantId]) -> Integer or! String do
     .run
 end
 
-# Every grant one subject holds.
-foul heldBy(subjectType: GrantSubjectType, subjectId: GrantSubjectId) -> [Grant] or! String do
-  return Database.select().from(DB.Schema.Grants.table)
-    .where(DB.Schema.Grants.subjectType == Database.spelled(subjectType))
-    .where(DB.Schema.Grants.subjectId == subjectId)
-    .all(as: Grant)
-end
-
 # Every grant over each of some resources, whoever holds it, by resource.
 foul overEach(resourceType: GrantResourceType, resourceIds: [GrantResourceId]) -> {GrantResourceId: [Grant]} or! String do
   return Ok({}) if resourceIds.empty?
@@ -158,11 +150,6 @@ foul readersOf(resourceType: GrantResourceType, resourceIds: [GrantResourceId]) 
     let resourceId = grant.resourceId
     grouped.put(resourceId, (grouped.get(resourceId).or([]) + holders).uniq)
   end)
-end
-
-# Who may read one resource.
-foul readers(resourceType: GrantResourceType, resourceId: GrantResourceId) -> [UserId] or! String do
-  return readersOf(resourceType, [resourceId]).map { |grouped| grouped.get(resourceId).or([]) }
 end
 
 # The conversations a user holds a grant over, by id.

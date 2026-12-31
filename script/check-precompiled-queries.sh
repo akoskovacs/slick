@@ -88,18 +88,29 @@ if ! rg -q "'Harmat.Odbc.Statement'" "$work/replies.core" || ! rg -q '\[RootId\]
   echo 'message lookup lacks precompiled SQL or its runtime parameter' >&2
   exit 1
 fi
+
+"$kex" --emit-core --collapse-report --no-colors \
+  --source-root "$repo" \
+  --source-root "$harmat/src" \
+  --source-root "$metro/src" \
+  -o "$work/core" "$repo/db/repositories/invocations.kex" \
+  > "$work/invocations-build.log" 2>&1 || {
+  cat "$work/invocations-build.log"
+  exit 1
+}
+core="$work/core/Kex.DB.Repositories.Invocations.core"
 awk '
-  /^\047newerCount\047\/3 =$/ { active = 1; next }
+  /^\047forBot\047\/4 =$/ { active = 1; next }
   active && /^\047[^\047]+\047\/[0-9]+ =$/ { exit }
   active { print }
-' "$core" > "$work/newer-count.core"
-if ! rg -q '\[ConversationId, #\{\}#, After\]' "$work/newer-count.core" ||
-   ! rg -q "'Harmat.Odbc.Statement'" "$work/newer-count.core"; then
+' "$core" > "$work/for-bot.core"
+if ! rg -q '\[OrganizationId, BotId, After\]' "$work/for-bot.core" ||
+   ! rg -q "'Harmat.Odbc.Statement'" "$work/for-bot.core"; then
   echo 'mixed text and integer query parameters were not precompiled' >&2
   exit 1
 fi
-if rg -n "call 'Kex.Harmat.Database':'(select|from|where|prepared|statement)'" "$work/newer-count.core"; then
-  echo 'mixed-parameter count still builds SQL at runtime' >&2
+if rg -n "call 'Kex.Harmat.Database':'(select|from|where|orderBy|prepared|statement)'" "$work/for-bot.core"; then
+  echo 'mixed-parameter lookup still builds SQL at runtime' >&2
   exit 1
 fi
 
@@ -114,17 +125,17 @@ fi
 }
 core="$work/core/Kex.DB.Repositories.Teams.core"
 awk '
-  /^\047markManaged\047\/3 =$/ { active = 1; next }
+  /^\047update\047\/4 =$/ { active = 1; next }
   active && /^\047[^\047]+\047\/[0-9]+ =$/ { exit }
   active { print }
-' "$core" > "$work/mark-managed.core"
-if ! rg -q "'Harmat.Odbc.Statement'" "$work/mark-managed.core" ||
-   ! rg -q 'ExternalId' "$work/mark-managed.core" ||
-   ! rg -q '\[#\{\}#, Id\]' "$work/mark-managed.core"; then
+' "$core" > "$work/team-update.core"
+if ! rg -q "'Harmat.Odbc.Statement'" "$work/team-update.core" ||
+   ! rg -q 'Description' "$work/team-update.core" ||
+   ! rg -q '\[#\{\}#, #\{\}#, Id\]' "$work/team-update.core"; then
   echo 'team update lacks precompiled SQL or runtime parameters' >&2
   exit 1
 fi
-if rg -n "call 'Kex.Harmat.Database':'(update|set|where|preparedUpdate|statement)'" "$work/mark-managed.core"; then
+if rg -n "call 'Kex.Harmat.Database':'(update|set|where|preparedUpdate|statement)'" "$work/team-update.core"; then
   echo 'team update still builds SQL at runtime' >&2
   exit 1
 fi

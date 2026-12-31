@@ -50,12 +50,8 @@ record User do
   # both, or neither.
   statusEmoji : String = ""
   statusText : String = ""
-  # What their profile says about them, each as they gave it. Each is an
-  # attribute of the SCIM user they would be synced from, as `name` is its
-  # `name.formatted`: `title`, the enterprise extension's `department`, a
-  # work number of `phoneNumbers`, `timezone` — an IANA name,
-  # "Europe/Budapest" — and `nickName`. SCIM has no bio, a few lines about
-  # themselves: that one is theirs alone.
+  # What their profile says about them, each as they gave it. A time zone is
+  # an IANA name, "Europe/Budapest".
   title : String = ""
   department : String = ""
   bio : String = ""
@@ -65,9 +61,6 @@ record User do
   nicknameShown? : Bool = false
   phone : String = ""
   timeZone : String = ""
-  # The details a sync has taken over, by column: they are shown, and are
-  # not theirs to change while it has them.
-  managed : [UserDetail] = []
   # When an administrator suspended them, in milliseconds since 1970; 0
   # while they may come in.
   suspendedAt : Integer = 0
@@ -383,7 +376,4 @@ make User do
   let detail(Phone) = @phone
   let detail(TimeZone) = @timeZone
   let detail(Bio) = @bio
-
-  # Whether a sync has taken a detail over.
-  let locked?(column: UserDetail) -> Bool = @managed.contains?(column)
 end
