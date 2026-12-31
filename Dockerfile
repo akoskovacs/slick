@@ -40,6 +40,11 @@ RUN --mount=type=secret,id=github_token \
 COPY . .
 RUN tey build
 
+# The commit this is built from, for the administration's About: there is no
+# checkout in the image to ask.
+ARG SLICK_COMMIT=
+ENV SLICK_COMMIT=${SLICK_COMMIT}
+
 ENV METRO_ENV=production \
     HOST=0.0.0.0 \
     PORT=4000

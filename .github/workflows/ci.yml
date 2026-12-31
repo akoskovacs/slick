@@ -192,6 +192,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             KEX_IMAGE=${{ env.KEX_IMAGE }}
+            SLICK_COMMIT=${{ github.sha }}
           secrets: |
             github_token=${{ secrets.DEPENDENCIES_TOKEN }}
           cache-from: type=gha

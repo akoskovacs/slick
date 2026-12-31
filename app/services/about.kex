@@ -1,0 +1,85 @@
+# What this server is running: Slick, the commit it was started from, and
+# what it stands on. For whoever administers it, and for a bug report.
+module App.Services.About
+
+using JSON
+
+# One thing there is to know, and what it is.
+record Fact do
+  caption : String
+  worth : String
+end
+
+# Where the commit is kept: an image is built with it, and a server started
+# from a checkout notes it as it starts.
+let COMMIT = "SLICK_COMMIT"
+
+# Both are read as Slick is built, so they are what runs, whatever the files
+# say by now.
+let PACKAGE = Kex.embed("../../package.kex")
+let LOCKED = Kex.embed("../../tey.lock")
+
+# Notes the commit of the checkout this starts in, unless it is known. Done
+# once, as the server starts: the checkout may move on while it runs.
+foul noteCommit -> Void do
+  return if !ENV.get(COMMIT, "").empty?
+
+  let commit = git(["rev-parse", "HEAD"])
+  return if commit.empty?
+
+  let branch = git(["branch", "--show-current"])
+  let place = branch.empty? then "" else " on ${branch}"
+  let changed = git(["status", "--porcelain", "--untracked-files=no"]).empty? then "" else ", with uncommitted changes"
+  ENV.set(COMMIT, "${commit.take(7)}${place}${changed}")
+  ()
+end
+
+# Everything there is to know about this server.
+foul facts -> [Fact] do
+  let commit = ENV.get(COMMIT, "")
+  let release = BEAM.erlang.system_info(:otp_release)
+  let runtime = BEAM.erlang.system_info(:version)
+  [
+    Fact { caption: "Slick", worth: version(PACKAGE) },
+    Fact { caption: "Commit", worth: commit.empty? then "Unknown" else named(commit) },
+    Fact { caption: "Kex", worth: Kex.VERSION.number },
+    Fact { caption: "Erlang/OTP", worth: "${text(release)} (ERTS ${text(runtime)})" },
+    Fact { caption: "Metro", worth: locked("metro") },
+    Fact { caption: "Harmat", worth: locked("harmat") }
+  ]
+end
+
+# The version a package.kex says it is.
+let version(manifest: String) -> String do
+  manifest.split("version(\"").second.into { |rest| rest.split("\"").first }.or("Unknown")
+end
+
+private do
+  # A whole commit id, which is what an image is built with, cut to what git
+  # shows of one.
+  let named(commit: String) -> String = commit.contains?(" ") then commit else commit.take(7)
+
+  let locked(name: String) -> String do
+    JSON.parse(LOCKED)
+      .map { |lock| JSON.fields(lock).or({}) }
+      .or({})
+      .get("packages")
+      .into { |packages| JSON.fields(packages) }
+      .into(&.get(name))
+      .into { |package| JSON.fields(package) }
+      .into(&.get("version"))
+      .into { |found| found.to(String) }
+      .or("Unknown")
+  end
+
+  # What git says, or "" when there is no git, or no checkout.
+  foul git(arguments: [String]) -> String do
+    match System.run("git", arguments) do
+      Ok(answer) when answer.exitCode == 0 => answer.stdout.trim
+      _                                    => ""
+    end
+  end
+
+  # Erlang's text, a list of characters.
+  foul text(characters: Any) -> String = "${BEAM.erlang.list_to_binary(characters)}"
+end

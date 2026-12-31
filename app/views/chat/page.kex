@@ -3,6 +3,7 @@
 # gathers them, as things are stored right now.
 module App.Views.Chat.Page
 
+using App.Services.About, only: [Fact]
 using App.Live.Unread, only: [Unread]
 using App.Models.Answer, only: [Answer]
 using App.Models.Attachment, only: [Attachment]
@@ -71,6 +72,8 @@ record Board do
   # Whether anyone may make an account, and create an organization.
   registration? : Bool = false
   organizations? : Bool = false
+  # What the server is running.
+  facts : [Fact] = []
 end
 
 # A channel, and who manages it by name.
