@@ -8,7 +8,6 @@
 module App.Live.Writing
 
 using Metro.Live.Presence, only: [Presence, Note]
-using App.Live.Tab, only: [Tab]
 using App.Models.Conversation, only: [ConversationId]
 using App.Models.Message, only: [MessageId]
 using App.Models.Message, as: Message

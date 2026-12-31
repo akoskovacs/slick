@@ -108,7 +108,6 @@ private do
       Item {
         key: team.id.as(String),
         caption: "@${team.handle}",
-        tag: team.managed? then "Synced" else "",
         hint: team.name,
         more: team.members.count == 1 then "1 member" else "${team.members.count} members",
         action: "team-open",

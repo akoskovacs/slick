@@ -23,8 +23,6 @@ record Detail do
   hint : String = ""
   # Whether it is a few lines rather than one.
   long? : Bool = false
-  # Whether a sync has taken it over: shown, and not to be changed here.
-  locked? : Bool = false
 end
 
 # Somebody who can be picked, in a dialog that picks people.
@@ -184,8 +182,7 @@ private do
         worth: person.detail(column),
         longest: "${longest}",
         hint: column == User.TimeZone then "Europe/Budapest" else "",
-        long?: column == User.Bio,
-        locked?: person.locked?(column)
+        long?: column == User.Bio
       })
     end
     detailsPartial(
@@ -195,8 +192,7 @@ private do
       person.id.as(String),
       inputs.join("\n"),
       person.nicknameShown?,
-      tab.dialogProblem,
-      !person.managed.empty?
+      tab.dialogProblem
     )
   end
 

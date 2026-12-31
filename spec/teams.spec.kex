@@ -1,5 +1,4 @@
 using App.Live.Tab, only: [Tab]
-using App.Models.User, only: [User]
 using Spec.Support, only: [World, stepped, shown, fresh, populated, found]
 using App.Models.Message, only: [MessageId]
 
@@ -154,25 +153,6 @@ describe("App.Live.Teams, who is in one") do
       end
       let (_, left) = stepped(world, world.bob, design, [("event", "team-leave")])
       Assert.truthy(left)
-    end
-  end
-
-  it("leaves a team a sync keeps to the sync") do
-    with Harmat.Connection = fresh() do
-      let world = populated()
-      let design = createDesign(world)
-      stepped(world, world.ada, design, [("event", "team-add"), ("person", world.bob.id.as(String))])
-      DB.Repositories.Teams.markManaged(design.team, "scim-group-1").try
-      let (refusedAdd, addChanged) = stepped(world, world.ada, design, [("event", "team-add"), ("person", world.eve.id.as(String))])
-      Assert.falsy(addChanged)
-      Assert.truthy(refusedAdd.failure.contains?("kept in sync"))
-      let (_, leaveChanged) = stepped(world, world.bob, design, [("event", "team-leave")])
-      Assert.falsy(leaveChanged)
-      let (_, updateChanged) = stepped(world, world.bob, design, [("event", "team-update"), ("name", "Hijacked"), ("description", "")])
-      Assert.falsy(updateChanged)
-      let pane = shown(world, world.ada, design)
-      Assert.truthy(pane.contains?("Kept in sync"))
-      Assert.falsy(pane.contains?("data-event=\"team-remove\""))
     end
   end
 end

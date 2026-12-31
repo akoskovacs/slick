@@ -25,7 +25,6 @@ compiled do
     t.text(:nickname, default: "")
     t.text(:phone, default: "")
     t.text(:time_zone, default: "")
-    t.text(:managed, default: "")
     t.boolean(:nickname_shown, default: false)
     t.bigint(:suspended_at, default: 0)
   end

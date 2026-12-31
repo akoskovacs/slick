@@ -42,14 +42,11 @@ foul update(user, tab, entries) do
 end
 
 # Changes the details of somebody as they are stored, from the form in a
-# dialog. One a sync has taken over keeps what is stored, whatever was sent
-# for it: the form shows it, but only to read.
+# dialog.
 revise : Tab -> User -> Dialog -> [(String, String?)] -> Outcome
 foul revise(tab, stored, dialog, entries) do
   let given = User.DETAILS.map do |column, _, _|
-    let kept = stored.locked?(column)
-    let key = Harmat.Database.spelled(column)
-    (column, kept then stored.detail(column) else field(entries, key).trim)
+    (column, field(entries, Harmat.Database.spelled(column)).trim)
   end
   let problems = User.DETAILS.into do |column, label, longest|
     faults(column, label, longest, chosen(given, column))

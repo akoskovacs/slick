@@ -183,8 +183,8 @@ A SCIM **Group** maps to a team. Provisioning writes into the same table:
 - group members → `grant(user, team:<group>, member)`
 - a group assigned to a channel → `grant(team:<group>, conversation:<channel>, member|admin)`
 
-`Team.external_id` already marks a team a sync brought in and locks its name
-and members; that stays.
+A team a sync brings in will need the id of its group, and its name and
+members locked in Slick. Neither is there yet.
 
 ## Migration
 

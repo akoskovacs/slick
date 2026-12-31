@@ -2,9 +2,8 @@
 #
 #   DB.Repositories.Teams.inOrganization(organization.id)
 #
-# A team a sync has (`managed?`) keeps its name and members as the sync
-# says: the conditions here leave it alone, whoever asks. A team's members
-# are the users holding a member grant over it (DB.Repositories.Grants).
+# A team's members are the users holding a member grant over it
+# (DB.Repositories.Grants).
 module DB.Repositories.Teams
 
 using Harmat.Database, as: Database
@@ -65,11 +64,10 @@ foul find(id: TeamId) -> Team? or! String do
 end
 
 # Renames a team and says again what it is for; whether there was such a
-# team that is not a sync's.
+# team.
 foul update(id: TeamId, name: String, description: String) -> Bool or! String do
   return Database.update(DB.Schema.Teams.table)
     .set({name: name, description: description})
-    .where(DB.Schema.Teams.externalId == "")
     .where(DB.Schema.Teams.id == id)
     .run
     .map { |changed| changed > 0 }
@@ -97,15 +95,6 @@ foul removeMember(teamId: TeamId, userId: UserId) -> Integer or! String do
   return Grants.revoke(Grant.idForUserOnTeam(userId, teamId))
 end
 
-# Hands a team to a sync, as the group of this id — or, with "", takes it
-# back: from then on it is changed here again.
-foul markManaged(id: TeamId, externalId: String) -> Integer or! String do
-  return Database.update(DB.Schema.Teams.table)
-    .set({external_id: externalId})
-    .where(DB.Schema.Teams.id == id)
-    .run
-end
-
 # The ids of the people in a team.
 foul members(teamId: TeamId) -> [UserId] or! String do
   return Grants.members(Grant.TeamResource, teamId.as(GrantResourceId))
@@ -121,15 +110,11 @@ foul rosters(teamIds: [TeamId]) -> {TeamId: [UserId]} or! String do
 end
 
 private do
-  # Teams with their members filled in, and whether a sync has each.
+  # Teams with their members filled in.
   foul membered(teams: [Team]) -> [Team] or! String do
     let byTeam : {TeamId: [UserId]} = rosters(teams.map(&.id)).try
     return Ok(teams.map do |team|
-      Team {
-        ...team,
-        members: byTeam.get(team.id).or([]),
-        managed?: !team.externalId.empty?
-      }
+      Team { ...team, members: byTeam.get(team.id).or([]) }
     end)
   end
 end

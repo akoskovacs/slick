@@ -6,7 +6,7 @@ module DB.Repositories.Users
 using App.Models.Grant, only: [Grant, GrantSubjectId]
 using App.Models.Grant, as: Grant
 using Harmat.Database, as: Database
-using App.Models.User, only: [User, UserDetail]
+using App.Models.User, only: [User]
 using App.Models.Ids, only: [UserId]
 using App.Models.User, as: User
 using App.Models.Organization, only: [OrganizationId]
@@ -125,8 +125,7 @@ foul setStatus(id: UserId, emoji: String, saying: String) -> Integer or! String 
     .run
 end
 
-# Sets the details a profile shows, each as it is on `user`. Whatever a sync
-# has taken over is for the caller to have kept: `App.Live.Chat` does.
+# Sets the details a profile shows, each as it is on `user`.
 foul update(user: User) -> Integer or! String do
   let id = user.id
   let row = {
@@ -158,16 +157,6 @@ end
 foul setSuspension(id: UserId, moment: Integer) -> Integer or! String do
   return Database.update(DB.Schema.Users.table)
     .set({suspended_at: moment})
-    .where(DB.Schema.Users.id == id)
-    .run
-end
-
-# Hands details over to a sync, by column, or back with `[]`: what it has
-# taken over cannot be changed from a profile.
-foul markManaged(id: UserId, columns: [UserDetail]) -> Integer or! String do
-  let managed = columns.map { |column| Database.spelled(column) }.join(",")
-  return Database.update(DB.Schema.Users.table)
-    .set({managed: managed})
     .where(DB.Schema.Users.id == id)
     .run
 end
@@ -262,6 +251,5 @@ let SHOWN = [
   :bio,
   :nickname,
   :nickname_shown,
-  :managed,
   :suspended_at
 ]

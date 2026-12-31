@@ -30,7 +30,6 @@ using DB.Repositories.Grants, as: Grants
 using DB.Repositories.Memberships, as: Memberships
 using DB.Repositories.Messages, as: Messages
 using DB.Repositories.Organizations, as: Organizations
-using DB.Repositories.Teams, as: Teams
 using DB.Repositories.Users, as: Users
 
 # The password of every seeded person.

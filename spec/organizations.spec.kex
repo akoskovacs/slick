@@ -2,7 +2,7 @@ using App.Services.Settings, as: Settings
 using App.Live.Tab, only: [Tab]
 using App.Models.User, only: [User]
 using Metro.Live.Presence, only: [Presence]
-using Spec.Support, only: [World, stepped, shown, fresh, populated, registered]
+using Spec.Support, only: [stepped, shown, fresh, populated, registered]
 using App.Models.Ids, only: [UserId]
 using App.Models.Organization, only: [OrganizationId]
 

@@ -1,0 +1,11 @@
+# Teams and profile details could be marked as kept by a directory sync, but
+# no such sync was ever made: nothing has written to these columns.
+module DB.Migrate.N0031DropDirectorySync
+
+using Harmat.Migration, as: Migration
+using Harmat.Migration, only: [removeColumn]
+
+let change = Migration.define :drop_directory_sync, follows: :name_channel_managers do
+  removeColumn(:teams) { |t| t.text(:external_id, default: "") }
+  removeColumn(:users) { |t| t.text(:managed, default: "") }
+end

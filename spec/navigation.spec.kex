@@ -1,5 +1,5 @@
 using App.Live.Tab, only: [Tab]
-using Spec.Support, only: [World, stepped, shown, fresh, populated, found, meet]
+using Spec.Support, only: [stepped, shown, fresh, populated, found, meet]
 using App.Models.Ids, only: [UserId]
 using App.Models.Message, only: [MessageId]
 using App.Models.Team, only: [TeamId]

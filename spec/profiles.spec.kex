@@ -142,39 +142,6 @@ describe("App.Live.Profiles, one's own details") do
       Assert.truthy(card.contains?("<p class=\"formal\">Bob</p>"))
     end
   end
-
-  it("keeps what a sync has taken over, and shows it locked") do
-    with Harmat.Connection = fresh() do
-      let world = populated()
-      stepped(world, world.bob, Tab {}, BOBS)
-      DB.Repositories.Users.markManaged(world.bob.id, [User.Name, User.Title])
-      stepped(world, world.bob, Tab {}, [
-        ("event", "profile-update"),
-        ("name", "Hacked"),
-        ("title", "CEO"),
-        ("department", "Sales")
-      ])
-      let card = shown(world, world.ada, bobsProfile(world))
-      Assert.truthy(card.contains?("Engineer"))
-      Assert.truthy(card.contains?("Sales"))
-      Assert.falsy(card.contains?("Hacked"))
-      Assert.falsy(card.contains?("CEO"))
-      let form = shown(world, world.bob, Tab { dialog: App.Live.Tab.ProfileDialog })
-      let inputOf = do |column|
-        form
-          .split("name=\"${column}\"")
-          .second
-          .or("")
-          .split(">")
-          .first
-          .or("")
-      end
-      Assert.truthy(inputOf("title").contains?("value=\"Engineer\""))
-      Assert.truthy(inputOf("title").contains?("readonly"))
-      Assert.truthy(inputOf("department").contains?("value=\"Sales\""))
-      Assert.falsy(inputOf("department").contains?("readonly"))
-    end
-  end
 end
 
 describe("App.Live.Profiles, a status") do

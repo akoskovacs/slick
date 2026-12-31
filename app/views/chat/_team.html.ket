@@ -12,23 +12,19 @@ params: [crew: Crew, mates: String, rooms: String, candidates: String]
     <% if !crew.description.empty? %>
       <p class="bio"><%= crew.description %></p>
     <% end %>
-    <% if crew.synced? %>
-      <p class="hint">🔒 Kept in sync from your organization's directory: its name and members are changed there.</p>
-    <% else %>
-      <div class="actions">
-        <% if crew.mine? %>
-          <button type="button" data-event="team-leave">Leave</button>
-        <% elif crew.manager? %>
-          <button type="button" class="primary" data-event="team-join">Join</button>
-        <% end %>
-        <% if crew.manager? %>
-          <button type="button" data-event="dialog-open" data-dialog="team-edit">Edit team</button>
-        <% end %>
-      </div>
-    <% end %>
+    <div class="actions">
+      <% if crew.mine? %>
+        <button type="button" data-event="team-leave">Leave</button>
+      <% elif crew.manager? %>
+        <button type="button" class="primary" data-event="team-join">Join</button>
+      <% end %>
+      <% if crew.manager? %>
+        <button type="button" data-event="dialog-open" data-dialog="team-edit">Edit team</button>
+      <% end %>
+    </div>
     <h3>Members</h3>
     <ul class="mates"><%== mates %></ul>
-    <% if crew.manager? && !crew.synced? && !candidates.empty? %>
+    <% if crew.manager? && !candidates.empty? %>
       <form class="asking add-mate" data-live="team-add" data-live-quiet>
         <select name="person" aria-label="Somebody to add">
           <%== candidates %>

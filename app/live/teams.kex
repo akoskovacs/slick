@@ -20,9 +20,6 @@ let teamRules = rules do
   validates("description", "What a team is for", [sized(0, Team.LONGEST_DESCRIPTION)])
 end
 
-# What a team a sync keeps says when somebody tries to change it here.
-let SYNCED = "kept in sync from your organization's directory: change it there."
-
 # What is said to a member who tries: a team can own private channels, so
 # who is in it is an administrator's to say.
 let NOT_MANAGER = "Only an organization administrator can manage teams."
@@ -78,7 +75,6 @@ foul update(user, tab, name, description) do
   match current(user, tab) do
     None => return unchanged(tab.closed)
     Just(team) => do
-      return refused(tab, App.Live.Tab.TeamEditDialog, "@${team.handle} is ${SYNCED}") if team.managed?
       return refused(tab, App.Live.Tab.TeamEditDialog, NOT_MANAGER) if !user.canManage?(team.organizationId)
 
       match team.update(name, description) do
@@ -95,7 +91,6 @@ foul addMembers(user, tab, picked) do
   match current(user, tab) do
     None => return unchanged(tab)
     Just(team) => do
-      return failed(tab, "@${team.handle} is ${SYNCED}") if team.managed?
       return failed(tab, NOT_MANAGER) if !user.canManage?(team.organizationId)
 
       let newcomers = picked.filter { |id| Memberships.member?(team.organizationId, id) }
@@ -113,7 +108,6 @@ foul removeMember(user, tab, id) do
   match current(user, tab) do
     None => return unchanged(tab)
     Just(team) => do
-      return failed(tab, "@${team.handle} is ${SYNCED}") if team.managed?
       # Anybody may leave: that opens nothing to them.
       return failed(tab, NOT_MANAGER) if id != user.id && !user.canManage?(team.organizationId)
 
