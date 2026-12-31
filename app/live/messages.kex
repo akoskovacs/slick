@@ -62,11 +62,13 @@ foul send(events, statuses, user, tab, body) do
   end
 end
 
-# Replies in the thread the tab has open, and nowhere else.
-reply : Server<App.Live.Events.Bus> -> Server<Presence> -> User -> Tab -> String -> Outcome
-foul reply(events, statuses, user, tab, body) do
+# Replies in the thread the tab has open, and nowhere else. `files` are
+# this person's own, not sent yet, to go with it: only a bot has any, as
+# what waits in a tab goes with a message of the conversation.
+foul reply(events: Server<App.Live.Events.Bus>, statuses: Server<Presence>, user: User, tab: Tab, body: String, files: [AttachmentId]) -> Outcome do
   let problems = Metro.Validation.checked(messageRules, {"body": body}).messages
-  return unchanged(tab) if !problems.empty?
+  let unfit = files.empty? || body.chars.count > Message.LONGEST
+  return unchanged(tab) if !problems.empty? && unfit
 
   match user.visible(tab.organization, tab.conversation) do
     None => return unchanged(tab)
@@ -81,7 +83,7 @@ foul reply(events, statuses, user, tab, body) do
             statuses.lifted(conversation.id.as(String), user.id.as(String))
             return changed(Tab { ...tab.closed, thread: first.id })
           end
-          return replyTo(events, statuses, user, tab, conversation, first, body)
+          return replyTo(events, statuses, user, tab, conversation, first, body, files)
         end
       end
     end
@@ -199,7 +201,7 @@ end
 # their whole names; any other does nothing.
 on : String -> Event -> Outcome
 foul on("message-send", event) = send(event.bus, event.statuses, event.user, event.tab, event.typed("body"))
-foul on("message-reply", event) = reply(event.bus, event.statuses, event.user, event.tab, event.typed("body"))
+foul on("message-reply", event) = reply(event.bus, event.statuses, event.user, event.tab, event.typed("body"), event.picked("file").map { |id| id.as(AttachmentId) })
 foul on("message-react", event) = react(event.user, event.tab, event.given("message").as(MessageId), event.given("emoji"))
 foul on("message-answer", event) = answer(event.bus, event.user, event.tab, event.entries)
 foul on("draft-save", event) = saveDraft(event.user, event.tab, event.given("place"), event.given("body"))
@@ -210,10 +212,10 @@ foul on(_, event) = unchanged(event.tab)
 
 private do
   # A reply said in the thread `first` starts.
-  replyTo : Server<App.Live.Events.Bus> -> Server<Presence> -> User -> Tab -> Conversation -> Message -> String -> Outcome
-  foul replyTo(events, statuses, user, tab, conversation, first, body) do
+  foul replyTo(events: Server<App.Live.Events.Bus>, statuses: Server<Presence>, user: User, tab: Tab, conversation: Conversation, first: Message, body: String, files: [AttachmentId]) -> Outcome do
     match DB.Repositories.Messages.create(conversation.id, user.id, body, first.id) do
       Ok(reply) => do
+        Attachments.markSent(user.id, files, conversation.id, reply.id) if !files.empty?
         App.Live.Events.publish(events, conversation, App.Live.Events.Message, reply.id, first.id, reply.sentAt, "".as(UserId), body)
         statuses.lifted(conversation.id.as(String), user.id.as(String))
         App.Live.Writing.lift(statuses, user, conversation.id, first.id)

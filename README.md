@@ -249,6 +249,8 @@ curl -H "Authorization: Bearer slick_bot_…" http://127.0.0.1:4000/api/me
 | `GET /api/:organization/channels/:name/messages` | the newest messages, oldest first; `?limit=`, `?after=<sentAt>` |
 | `GET /api/:organization/channels/:name/messages?thread=<id>` | one thread: the message and its replies |
 | `POST /api/:organization/channels/:name/messages` | say something: `{"body": "…"}`, with `"thread": "<id>"` to reply |
+| `POST /api/files` | upload a file: the bytes as the body, `X-Filename` and `Content-Type` as headers; its id goes in a message's `"files": ["<id>"]` |
+| `GET /api/files/:id` | the bytes of a file of a message the bot may read: each message lists its `files` |
 | `POST /api/:organization/channels/:name/reactions` | `{"message": "<id>", "emoji": "🎉"}` |
 | `POST /api/:organization/channels/:name/status` | what the bot is doing: `{"text": "Thinking", "seconds": 30}` |
 | `GET /api/:organization/dm` | the private chats the bot has |

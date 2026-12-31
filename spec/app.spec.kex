@@ -611,6 +611,9 @@ describe("App.Controllers.Files") do
         Assert.truthy(shown(world, world.bob, Tab {}).contains?("href=\"/files/${fileId}\""))
         Assert.equal(asking(world.bob).code, 200)
         Assert.equal(asking(world.mal).code, 404)
+        # A server administrator is in every organization without joining it.
+        let Ok(_) = DB.Repositories.Grants.grant(App.Models.Grant.userOnServer(world.mal.id, App.Models.Grant.Admin))
+        Assert.equal(asking(world.mal).code, 200)
         Assert.equal(asking(world.bob).outgoing.get("X-Content-Type-Options"), Just("nosniff"))
         # The files view lists it, with the start of what it says.
         let view = shown(world, world.bob, Tab { view: App.Live.Tab.FilesView })
