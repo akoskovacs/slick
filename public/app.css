@@ -843,7 +843,12 @@ select:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 .account-who .hint { display: block; margin: 0; }
 .account-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.4rem; margin-left: auto; }
 .account-actions .quiet { padding: 0.4rem 0.5rem; }
-.account-remove summary { cursor: pointer; padding: 0.4rem 0.5rem; font-size: 0.9rem; color: var(--muted); }
+/* Asking again drops down over what is below, so the row stays as it was. */
+.account-remove { position: relative; }
+.account-remove summary { list-style: none; cursor: pointer; padding: 0.4rem 0.5rem; border-radius: 8px; font-size: 0.9rem; color: var(--muted); }
+.account-remove summary::-webkit-details-marker { display: none; }
+.account-remove summary:hover, .account-remove[open] summary { background: var(--hover); color: var(--ink); }
+.account-remove .danger { position: absolute; top: calc(100% + 0.35rem); right: 0; z-index: 1; max-width: 18rem; box-shadow: 0 0.35rem 1.2rem #0004; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tag { margin-left: 0.4rem; padding: 0.1rem 0.5rem; border-radius: 99px; font-size: 0.75rem; background: var(--accent-soft); }
 .tag.warn { background: var(--owed-soft); color: var(--owed); }
 .admin .secret { margin: 0 0 1rem; }
