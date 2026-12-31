@@ -1,5 +1,5 @@
 package "slick" do
-  version("0.2.1")
+  version("0.3.0")
   description("Slick")
   kex(">= 0.4.1")
 
