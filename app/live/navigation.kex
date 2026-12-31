@@ -9,7 +9,7 @@ using App.Live.Tab, only: [
   Tab, Dialog, ConversationView, FilesView, SettingsView,
   ChannelDialog, GroupDialog, PromoteDialog, AdmitDialog, TeamDialog,
   TeamEditDialog, OrganizationDialog, StatusDialog,
-  ProfileDialog, BotsDialog, FinderDialog
+  ProfileDialog, FinderDialog
 ]
 using App.Models.Message, only: [MessageId]
 using App.Models.Ids, only: [UserId]
@@ -50,7 +50,6 @@ private do
   let dialogFrom("organization") = Just(OrganizationDialog)
   let dialogFrom("status") = Just(StatusDialog)
   let dialogFrom("profile") = Just(ProfileDialog)
-  let dialogFrom("bots") = Just(BotsDialog)
   let dialogFrom("finder") = Just(FinderDialog)
   let dialogFrom(_) = None
 end

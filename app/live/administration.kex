@@ -1,7 +1,8 @@
 # Administration from a tab, in place of the conversation. Its sections are
 # of two kinds: an organization's (people, teams, channels, bots) for its
 # administrators, and the server's (accounts, bots, settings) for server
-# administrators.
+# administrators. The bots of an organization are open to everybody in it:
+# they have their own there, and administrators all of them.
 #
 # What is done to people, teams and bots of an organization is answered by
 # the parts of Slick they belong to; what is done to the server is here.
@@ -36,7 +37,11 @@ using Metro.Live.Socket, only: [changed, unchanged]
 foul permitted(user: User, tab: Tab, organizationId: OrganizationId) -> Tab do
   return tab if tab.section == NoSection
 
-  let allowed? = server?(tab.section) then user.serverAdmin? else user.canManage?(organizationId)
+  let allowed? = match tab.section do
+    BotsSection                     => user.memberOf?(organizationId)
+    section when server?(section)   => user.serverAdmin?
+    _                               => user.canManage?(organizationId)
+  end
   allowed? then tab else Tab { ...tab, section: NoSection }
 end
 

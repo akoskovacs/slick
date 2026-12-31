@@ -1,10 +1,10 @@
 # The dialog a tab has open over the conversation, by its name
 # (`Tab.dialog`): making a channel, a group chat, a team or an organization,
-# adding people, a status, one's own details, and one's bots.
+# adding people, a status, and one's own details.
 module App.Views.Chat.Dialogs
 
 using App.Live.Tab, only: [
-  Tab, Dialog, StatusDialog, ProfileDialog, BotsDialog, ChannelDialog,
+  Tab, Dialog, StatusDialog, ProfileDialog, ChannelDialog,
   PromoteDialog, GroupDialog, AdmitDialog, TeamDialog, TeamEditDialog,
   OrganizationDialog, AccountDialog, FinderDialog
 ]
@@ -12,7 +12,6 @@ using App.Models.Conversation, only: [Conversation]
 using App.Models.User, only: [User]
 using App.Models.User, as: User
 using App.Models.Emoji, as: Emoji
-using App.Views.Chat.Bots, only: [robots]
 using App.Views.Chat.Page, only: [Sidebar]
 
 # One detail in the form that changes a profile.
@@ -35,7 +34,6 @@ record Pick do
   badged : String = ""
 end
 
-let botsPartial = Template.html(Kex.embed("_bots.html.ket"))
 let dialogPartial = Template.html(Kex.embed("_dialog.html.ket"))
 let channelPartial = Template.html(Kex.embed("_channel.html.ket"))
 let peoplePartial = Template.html(Kex.embed("_people.html.ket"))
@@ -71,16 +69,6 @@ private do
     return sidebar.board.editing
       .map { |person| details(tab, person, "Edit the profile of ${person.shown}", "What people see when they open it, in every organization they are in.", "account-update") }
       .or("")
-  end
-
-  let shown(BotsDialog, tab, sidebar, me, conversation) do
-    return botsPartial(
-      sidebar.organization.name,
-      robots(sidebar),
-      tab.dialogProblem,
-      tab.secret,
-      tab.secretFor
-    )
   end
 
   let shown(ChannelDialog, tab, sidebar, me, conversation) do

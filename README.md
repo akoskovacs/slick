@@ -67,7 +67,8 @@ client-side application: the browser shows markup and sends events.
   on is counted apart, so guessing elsewhere does not keep them waiting.
 - **Administration.** In the menu under one's name, for administrators, and in place
   of the conversation. An organization's administrators have its people and
-  invitation link, teams, channels and bots there. A server administrator
+  invitation link, teams, channels and bots there. Everybody else has
+  their own bots there, from the ⚙ beside Bots. A server administrator
   also has every account — suspending, restoring, editing its profile, a new
   password, naming other administrators — every bot, the settings, and what the server is
   running: the versions, and the commit it was started from. These say who can make an

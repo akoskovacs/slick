@@ -77,7 +77,7 @@ describe("The administration") do
     with Harmat.Connection = fresh() do
       let world = populated()
       let opened = { |who: User, name: String| tabOf(stepped(world, who, world.acme, [("event", "administration-open"), ("section", name)])) }
-      let own = ["people", "teams", "channels", "bots"]
+      let own = ["people", "teams", "channels"]
       let server = ["accounts", "server-bots", "settings", "about"]
       let Ok(_) = DB.Repositories.Grants.grant(Grant.userOnServer(world.eve.id, Grant.Admin))
       own.each do |name|
@@ -92,7 +92,11 @@ describe("The administration") do
       end
       Assert.equal(opened(world.eve, "anything").section, NoSection)
 
-      let menu = "data-event=\"administration-open\""
+      # Everybody has their own bots, and nothing beside them.
+      Assert.truthy(opened(world.bob, "bots").section != NoSection)
+      Assert.falsy(shown(world, world.bob, opened(world.bob, "bots")).contains?("<h1>Administration</h1>"))
+
+      let menu = "data-event=\"administration-open\" data-section=\"people\""
       Assert.falsy(shown(world, world.bob, world.acme).contains?(menu))
       Assert.truthy(shown(world, world.ada, world.acme).contains?(menu))
 

@@ -9,11 +9,11 @@ using App.Models.Ids, only: [UserId]
 using App.Models.Team, only: [TeamId]
 using App.Models.Attachment, only: [AttachmentId]
 
-type Dialog = NoDialog | ChannelDialog | GroupDialog | PromoteDialog | AdmitDialog | TeamDialog | TeamEditDialog | OrganizationDialog | StatusDialog | ProfileDialog | AccountDialog | BotsDialog | FinderDialog
+type Dialog = NoDialog | ChannelDialog | GroupDialog | PromoteDialog | AdmitDialog | TeamDialog | TeamEditDialog | OrganizationDialog | StatusDialog | ProfileDialog | AccountDialog | FinderDialog
 type View = ConversationView | FilesView | SettingsView
 
 # The administration: the first four are an organization's, the rest the
-# server's.
+# server's. The bots are open to everybody, for their own.
 type Section = NoSection
              | PeopleSection
              | TeamsSection
@@ -48,8 +48,8 @@ record Tab do
   # What is typed in the finder.
   finding : String = ""
   notice : String = ""
-  # A bot's new token and whose it is: shown while the dialog stays open,
-  # and gone with it.
+  # A new token or password and whose it is: shown until the next thing
+  # done.
   secret : String = ""
   secretFor : String = ""
   failure : String = ""

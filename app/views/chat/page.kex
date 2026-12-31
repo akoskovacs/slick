@@ -29,8 +29,7 @@ using Metro.Live.Presence, only: [Note]
 # the channels and group chats this person may read. `online` are the ids
 # of the people with a tab open.
 #
-# `bots` are this person's own while their dialog is open, and the
-# organization's while its administration is open at them;
+# `bots` are the ones listed while the bots section is open;
 # `operators` the ids of each one's operators, by its id.
 #
 # `drafts` are what this person has written and not sent, anywhere, and
