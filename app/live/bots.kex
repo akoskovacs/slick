@@ -9,6 +9,7 @@ using App.Models.Conversation, only: [Conversation, BotAccess]
 using App.Models.Conversation, as: Conversation
 using Metro.Validation, only: [rules, validates, present, sized]
 using Metro.Live.Socket, only: [unchanged, changed]
+using App.Live.Action
 using App.Live.Outcome, only: [Outcome, failed]
 using App.Live.Event, only: [Event]
 using App.Live.Tab, only: [Tab]
@@ -149,26 +150,24 @@ foul setAccess(user, tab, access) do
   end
 end
 
-# What this part answers, of the events config/live.kex routes to it, by
-# their whole names; any other does nothing.
-on : String -> Event -> Outcome
-foul on("bot-create", event) do
+# What this part answers: every action of its type (App.Live.Action).
+on : BotAction -> Event -> Outcome
+foul on(BotCreate, event) do
   match ownerFrom(event.given("owner")) do
     Just(owner) => create(event.user, event.tab, event.typed("name"), owner)
     None => failed(event.tab, "Choose who the bot belongs to.")
   end
 end
-foul on("bot-rotate", event) = rotateToken(event.user, event.tab, event.given("id").as(UserId), event.bus)
-foul on("bot-add", event) = add(event.user, event.tab, event.given("id").as(UserId))
-foul on("bot-remove", event) = remove(event.user, event.tab, event.given("id").as(UserId), event.bus)
-foul on("bot-operators-set", event) = setOperators(event.user, event.tab, event.given("bot").as(UserId), event.picked("operator").map { |id| id.as(UserId) })
-foul on("bot-access-set", event) do
+foul on(BotRotate, event) = rotateToken(event.user, event.tab, event.given("id").as(UserId), event.bus)
+foul on(BotAdd, event) = add(event.user, event.tab, event.given("id").as(UserId))
+foul on(BotRemove, event) = remove(event.user, event.tab, event.given("id").as(UserId), event.bus)
+foul on(BotOperatorsSet, event) = setOperators(event.user, event.tab, event.given("bot").as(UserId), event.picked("operator").map { |id| id.as(UserId) })
+foul on(BotAccessSet, event) do
   match Conversation.botAccessFrom(event.given("access")) do
     Just(access) => setAccess(event.user, event.tab, access)
     None => unchanged(event.tab)
   end
 end
-foul on(_, event) = unchanged(event.tab)
 
 private do
   ownerFrom : String -> BotOwner?

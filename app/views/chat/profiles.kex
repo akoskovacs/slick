@@ -1,6 +1,7 @@
 # Somebody's profile, open beside the conversation.
 module App.Views.Chat.Profiles
 
+using App.Live.Action
 using App.Live.Tab, only: [Tab]
 using App.Models.User, only: [User]
 using App.Models.Grant, as: Grant

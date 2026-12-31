@@ -26,7 +26,7 @@ params: [heading: String, lead: String, verb: String, title: String, moniker: St
       <% end %>
       <div class="actions">
         <button type="submit" class="primary"><%= label %></button>
-        <button type="button" class="quiet" data-event="cancel">Cancel</button>
+        <button type="button" class="quiet" data-event="<%= Cancel.event %>">Cancel</button>
       </div>
     </form>
   </section>

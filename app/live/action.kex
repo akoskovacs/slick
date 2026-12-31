@@ -1,0 +1,158 @@
+# What a tab can ask of Slick, as types: one for each part that answers
+# (config/live.kex). The page writes an action's `event` into its markup,
+#
+#   <button data-event="<%= TeamLeave.event %>">Leave</button>
+#
+# the browser sends that text back, and the part it belongs to is handed the
+# action again. So an action that is misspelled, or that no part answers,
+# does not compile.
+#
+# `Cancel`, `Attention`, `Visit`, `Typing` and `FileAttachFailed` are sent by
+# Metro's live.js, which has their names written in it.
+module App.Live.Action
+
+type ConversationAction = ConversationOpen
+                        | DirectOpen
+                        | ChannelCreate
+                        | ChannelAdd
+                        | ChannelSettings
+                        | ChannelAppoint
+                        | ChannelDismiss
+                        | ChannelConfigure
+                        | GroupCreate
+                        | GroupPromote
+                        | TopicEdit
+                        | TopicSet
+
+type MessageAction = MessageSend
+                   | MessageReply
+                   | MessageReact
+                   | MessageAnswer
+                   | DraftSave
+                   | FileAttach
+                   | FileAttachFailed
+                   | FileDetach
+
+type ThreadAction = ThreadOpen | ThreadClose
+
+type TypingAction = | Typing
+
+type TeamAction = TeamOpen
+                | TeamClose
+                | TeamCreate
+                | TeamUpdate
+                | TeamJoin
+                | TeamAdd
+                | TeamLeave
+                | TeamRemove
+
+type OrganizationAction = OrganizationSwitch
+                        | OrganizationCreate
+                        | InviteSend
+                        | InviteLinkCreate
+                        | InviteLinkRevoke
+                        | RoleSet
+                        | MemberRemove
+
+type ProfileAction = ProfileOpen
+                   | ProfileClose
+                   | ProfileUpdate
+                   | StatusSet
+                   | StatusClear
+
+type BotAction = BotCreate
+               | BotRotate
+               | BotAdd
+               | BotRemove
+               | BotOperatorsSet
+               | BotAccessSet
+
+type AdministrationAction = AdministrationOpen
+                          | AdministrationClose
+                          | AdministrationSearch
+
+# What only a server administrator may do.
+type ServerAction = AccountSuspend
+                  | AccountRestore
+                  | AccountPromote
+                  | AccountDemote
+                  | AccountRemove
+                  | AccountPassword
+                  | AccountToken
+                  | AccountEdit
+                  | AccountUpdate
+                  | ServerConfigure
+
+type NavigationAction = DialogOpen
+                      | Find
+                      | Cancel
+                      | ViewMessages
+                      | ViewFiles
+                      | ViewSettings
+                      | Attention
+
+type AddressAction = | Visit
+
+# Each type says its own name for `event`: `Type.of(this)` knows the
+# constructors only where the type is written out.
+make ConversationAction do
+  let event -> String = eventOf(Type.of(this), this)
+end
+
+make MessageAction do
+  let event -> String = eventOf(Type.of(this), this)
+end
+
+make ThreadAction do
+  let event -> String = eventOf(Type.of(this), this)
+end
+
+make TypingAction do
+  let event -> String = eventOf(Type.of(this), this)
+end
+
+make TeamAction do
+  let event -> String = eventOf(Type.of(this), this)
+end
+
+make OrganizationAction do
+  let event -> String = eventOf(Type.of(this), this)
+end
+
+make ProfileAction do
+  let event -> String = eventOf(Type.of(this), this)
+end
+
+make BotAction do
+  let event -> String = eventOf(Type.of(this), this)
+end
+
+make AdministrationAction do
+  let event -> String = eventOf(Type.of(this), this)
+end
+
+make ServerAction do
+  let event -> String = eventOf(Type.of(this), this)
+end
+
+make NavigationAction do
+  let event -> String = eventOf(Type.of(this), this)
+end
+
+make AddressAction do
+  let event -> String = eventOf(Type.of(this), this)
+end
+
+# The first words of the events a part answers, by which they are routed:
+# "channel" for `ChannelCreate`.
+let words(kind: Type<T>) -> [String] = kind.constructorValues
+  .map { |name| name.split("_").first.or("") }
+  .uniq
+
+# The action an event is, of one part's; an error when it has no such one.
+let read(kind: Type<T>, event: String) -> T or! String = kind.parse(event.replace("-", "_"))
+
+private do
+  # `MessageAnswer` is "message-answer".
+  let eventOf(kind: Type<T>, action: T) -> String = kind.constructorValue(action).or("").replace("_", "-")
+end

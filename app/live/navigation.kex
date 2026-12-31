@@ -3,6 +3,7 @@
 module App.Live.Navigation
 
 using Metro.Live.Socket, only: [unchanged]
+using App.Live.Action
 using App.Live.Event, only: [Event]
 using App.Live.Outcome, only: [Outcome]
 using App.Live.Tab, only: [
@@ -16,28 +17,27 @@ using App.Models.Ids, only: [UserId]
 using App.Models.Team, only: [TeamId]
 
 # The dialogs a tab opens by name (`dialog-open` with `dialog`).
-on : String -> Event -> Outcome
-foul on("dialog-open", event) do
+on : NavigationAction -> Event -> Outcome
+foul on(DialogOpen, event) do
   match dialogFrom(event.given("dialog")) do
     None => return unchanged(event.tab)
     Just(dialog) => return unchanged(Tab { ...event.tab.closed, dialog: dialog })
   end
 end
 # What is typed in the finder.
-foul on("find", event) do
+foul on(Find, event) do
   return unchanged(event.tab) if event.tab.dialog != FinderDialog
 
   unchanged(Tab { ...event.tab, finding: event.typed("q") })
 end
 # Closing whatever is open over the conversation: `cancel`, from a button,
 # or from Metro's live.js on Escape or a click beside a dialog.
-foul on("cancel", event) = unchanged(event.tab.closed)
-foul on("view-messages", event) = unchanged(Tab { ...event.tab.closed, view: ConversationView })
-foul on("view-files", event) = unchanged(Tab { ...event.tab.closed, thread: "".as(MessageId), view: FilesView })
-foul on("view-settings", event) = unchanged(Tab { ...event.tab.closed, thread: "".as(MessageId), profile: "".as(UserId), team: "".as(TeamId), view: SettingsView })
+foul on(Cancel, event) = unchanged(event.tab.closed)
+foul on(ViewMessages, event) = unchanged(Tab { ...event.tab.closed, view: ConversationView })
+foul on(ViewFiles, event) = unchanged(Tab { ...event.tab.closed, thread: "".as(MessageId), view: FilesView })
+foul on(ViewSettings, event) = unchanged(Tab { ...event.tab.closed, thread: "".as(MessageId), profile: "".as(UserId), team: "".as(TeamId), view: SettingsView })
 # Whether somebody is looking at the tab: `attention`, from Metro's live.js.
-foul on("attention", event) = unchanged(Tab { ...event.tab, attentive?: event.flag("on") })
-foul on(_, event) = unchanged(event.tab)
+foul on(Attention, event) = unchanged(Tab { ...event.tab, attentive?: event.flag("on") })
 
 private do
   dialogFrom : String -> Dialog?

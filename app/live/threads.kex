@@ -2,6 +2,7 @@
 module App.Live.Threads
 
 using Metro.Live.Socket, only: [unchanged]
+using App.Live.Action
 using App.Live.Outcome, only: [Outcome]
 using App.Live.Event, only: [Event]
 using App.Live.Tab, only: [Tab]
@@ -54,9 +55,7 @@ foul open(user, tab, id) do
   end
 end
 
-# What this part answers, of the events config/live.kex routes to it, by
-# their whole names; any other does nothing.
-on : String -> Event -> Outcome
-foul on("thread-open", event) = open(event.user, event.tab, event.given("message").as(MessageId))
-foul on("thread-close", event) = unchanged(Tab { organization: event.tab.organization, conversation: event.tab.conversation })
-foul on(_, event) = unchanged(event.tab)
+# What this part answers: every action of its type (App.Live.Action).
+on : ThreadAction -> Event -> Outcome
+foul on(ThreadOpen, event) = open(event.user, event.tab, event.given("message").as(MessageId))
+foul on(ThreadClose, event) = unchanged(Tab { organization: event.tab.organization, conversation: event.tab.conversation })

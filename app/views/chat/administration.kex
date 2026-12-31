@@ -2,6 +2,7 @@
 # that is open. App.Live.Administration says who sees which.
 module App.Views.Chat.Administration
 
+using App.Live.Action
 using App.Live.Tab, only: [
   Tab, Section, NoSection, PeopleSection, TeamsSection, ChannelsSection,
   BotsSection, AccountsSection, ServerBotsSection, SettingsSection, AboutSection
@@ -110,7 +111,7 @@ private do
         caption: "@${team.handle}",
         hint: team.name,
         more: team.members.count == 1 then "1 member" else "${team.members.count} members",
-        action: "team-open",
+        action: TeamOpen.event,
         label: "Manage"
       }
     end
@@ -167,7 +168,7 @@ private do
       tag: channel.public? then "" else "Private",
       hint: managers.empty? then "Managed by the organization's administrators" else "Managed by ${managers}",
       more: team,
-      action: "channel-settings",
+      action: ChannelSettings.event,
       label: "Settings"
     }
   end

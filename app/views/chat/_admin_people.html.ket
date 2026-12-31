@@ -2,7 +2,7 @@
 params: [organization: String, rows: String, counted: String, invitation: String]
 ---
 <div class="admin-card">
-  <form class="people-invite" data-live="invite-send" data-live-quiet>
+  <form class="people-invite" data-live="<%= InviteSend.event %>" data-live-quiet>
     <label for="invite-email">Add somebody who has an account</label>
     <div class="people-invite-row">
       <input id="invite-email" name="email" type="email" placeholder="name@example.com" autocomplete="off">

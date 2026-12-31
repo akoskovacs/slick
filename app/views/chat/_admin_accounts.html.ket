@@ -1,7 +1,7 @@
 ---
 params: [sought: String, accounts: [Account]]
 ---
-<form class="admin-search" data-live="administration-search" data-live-quiet role="search">
+<form class="admin-search" data-live="<%= AdministrationSearch.event %>" data-live-quiet role="search">
   <input type="search" name="q" value="<%= sought %>" placeholder="Name or email" aria-label="Search accounts">
   <button type="submit">Search</button>
 </form>
@@ -20,18 +20,18 @@ params: [sought: String, accounts: [Account]]
           <span class="hint"><% if account.places.empty? %>In no organization<% else %><%= account.places %><% end %></span>
         </div>
         <div class="account-actions">
-          <button type="button" class="quiet" data-event="account-edit" data-user="<%= account.key %>">Edit profile</button>
+          <button type="button" class="quiet" data-event="<%= AccountEdit.event %>" data-user="<%= account.key %>">Edit profile</button>
           <% if !account.me? %>
             <% if account.removable? %>
-              <button type="button" class="quiet" data-event="account-demote" data-user="<%= account.key %>">Remove as server administrator</button>
+              <button type="button" class="quiet" data-event="<%= AccountDemote.event %>" data-user="<%= account.key %>">Remove as server administrator</button>
             <% elif !account.administrator? && !account.suspended? %>
-              <button type="button" class="quiet" data-event="account-promote" data-user="<%= account.key %>">Make server administrator</button>
+              <button type="button" class="quiet" data-event="<%= AccountPromote.event %>" data-user="<%= account.key %>">Make server administrator</button>
             <% end %>
-            <button type="button" class="quiet" data-event="account-password" data-user="<%= account.key %>">Reset password</button>
+            <button type="button" class="quiet" data-event="<%= AccountPassword.event %>" data-user="<%= account.key %>">Reset password</button>
             <% if account.suspended? %>
-              <button type="button" data-event="account-restore" data-user="<%= account.key %>">Restore</button>
+              <button type="button" data-event="<%= AccountRestore.event %>" data-user="<%= account.key %>">Restore</button>
             <% else %>
-              <button type="button" data-event="account-suspend" data-user="<%= account.key %>">Suspend</button>
+              <button type="button" data-event="<%= AccountSuspend.event %>" data-user="<%= account.key %>">Suspend</button>
             <% end %>
           <% end %>
         </div>

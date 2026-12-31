@@ -2,7 +2,7 @@
 params: [items: [Item], dialog: String, making: String, none: String, note: String]
 ---
 <div class="admin-bar">
-  <button type="button" data-event="dialog-open" data-dialog="<%= dialog %>"><%= making %></button>
+  <button type="button" data-event="<%= DialogOpen.event %>" data-dialog="<%= dialog %>"><%= making %></button>
 </div>
 <% if items.empty? %>
   <p class="hint"><%= none %></p>

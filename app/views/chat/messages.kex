@@ -3,6 +3,7 @@
 # files, and the slash commands used among them.
 module App.Views.Chat.Messages
 
+using App.Live.Action
 using App.Models.Answer, only: [Answer]
 using App.Models.Attachment, only: [Attachment]
 using App.Models.Command, only: [Command]

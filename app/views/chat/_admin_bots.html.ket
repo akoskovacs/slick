@@ -2,7 +2,7 @@
 params: [organization: String, administrator?: Bool, rows: String]
 ---
 <p class="hint">A bot is a member like anyone else, and uses Slick through its API with a token: <code>Authorization: Bearer …</code> <% if administrator? %>The bots of <%= organization %> are looked after by its administrators, and a person's own by that person.<% else %>A bot made here is yours: it starts in <%= organization %>, and you can bring it to your other organizations.<% end %></p>
-<form class="admin-search" data-live="bot-create" data-live-quiet>
+<form class="admin-search" data-live="<%= BotCreate.event %>" data-live-quiet>
   <input name="name" placeholder="deploy-bot" maxlength="40" autocomplete="off" aria-label="Name of a new bot">
   <% if administrator? %>
     <select name="owner" aria-label="Who the bot belongs to">

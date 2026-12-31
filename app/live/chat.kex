@@ -150,7 +150,25 @@ foul handled(routes, bus, statuses, user, tab, entries) do
     tab: here,
     entries: entries
   }
-  return Metro.Live.Router.handlerFor(routes.handlers, name)
-    .map { |answer| answer(name, event) }
-    .or((here, false))
+  match Metro.Live.Router.handlerFor(routes.handlers, name) do
+    Just(answer) => return answer(name, event)
+    None         => return unanswered(name, here)
+  end
+end
+
+# What becomes of an event that no part of Slick answers: nothing, and a
+# line in the log, unless it only asks for the page again. A tab opened
+# before an upgrade can send one.
+foul unanswered(name: String, tab: Tab) -> (Tab, Bool) do
+  IO.printError("slick: nothing answers the event ${JSON.stringify(name.take(LONGEST_NAME))}") if name != REFRESH
+  return (tab, false)
+end
+
+private do
+  # Sent by Metro's live.js when another tab changed something.
+  let REFRESH = "refresh"
+
+  # How much of an unknown event's name is logged: a browser can send
+  # anything.
+  let LONGEST_NAME = 40
 end

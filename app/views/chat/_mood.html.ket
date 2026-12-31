@@ -6,7 +6,7 @@ params: [presets: String, options: String, saying: String, problem: String]
     <h2>Set a status</h2>
     <p class="hint">An emoji and a few words beside your name, until you clear them.</p>
     <div class="presets"><%== presets %></div>
-    <form class="asking" data-live="status-set" data-live-quiet>
+    <form class="asking" data-live="<%= StatusSet.event %>" data-live-quiet>
       <div class="mood">
         <select name="emoji" aria-label="Emoji"><%== options %></select>
         <input name="text" value="<%= saying %>" placeholder="What are you up to?" maxlength="80" autocomplete="off">
@@ -16,8 +16,8 @@ params: [presets: String, options: String, saying: String, problem: String]
       <% end %>
       <div class="actions">
         <button type="submit" class="primary">Save</button>
-        <button type="button" class="quiet" data-event="status-clear">Clear status</button>
-        <button type="button" class="quiet" data-event="cancel">Cancel</button>
+        <button type="button" class="quiet" data-event="<%= StatusClear.event %>">Clear status</button>
+        <button type="button" class="quiet" data-event="<%= Cancel.event %>">Cancel</button>
       </div>
     </form>
   </section>

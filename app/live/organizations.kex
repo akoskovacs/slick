@@ -4,6 +4,7 @@ module App.Live.Organizations
 
 using Metro.Validation, only: [rules, validates, present, sized]
 using Metro.Live.Socket, only: [unchanged, changed]
+using App.Live.Action
 using App.Live.Outcome, only: [Outcome, failed, refused]
 using App.Live.Event, only: [Event]
 using App.Live.Tab, only: [Tab]
@@ -147,22 +148,20 @@ foul removeMember(user: User, tab: Tab, personId: UserId, bus: Server<App.Live.E
   end
 end
 
-# What this part answers, of the events config/live.kex routes to it, by
-# their whole names; any other does nothing.
-on : String -> Event -> [String] -> Outcome
-foul on("organization-switch", event, _) = switch(event.user, event.tab, event.given("id").as(OrganizationId))
-foul on("organization-create", event, rootSegments) = create(event.user, event.tab, event.typed("name"), rootSegments)
-foul on("invite-send", event, _) = invite(event.user, event.tab, event.typed("email").lowerCase)
-foul on("invite-link-create", event, _) = createInvitation(event.user, event.tab)
-foul on("invite-link-revoke", event, _) = revokeInvitation(event.user, event.tab)
-foul on("role-set", event, _) do
+# What this part answers: every action of its type (App.Live.Action).
+on : OrganizationAction -> Event -> [String] -> Outcome
+foul on(OrganizationSwitch, event, _) = switch(event.user, event.tab, event.given("id").as(OrganizationId))
+foul on(OrganizationCreate, event, rootSegments) = create(event.user, event.tab, event.typed("name"), rootSegments)
+foul on(InviteSend, event, _) = invite(event.user, event.tab, event.typed("email").lowerCase)
+foul on(InviteLinkCreate, event, _) = createInvitation(event.user, event.tab)
+foul on(InviteLinkRevoke, event, _) = revokeInvitation(event.user, event.tab)
+foul on(RoleSet, event, _) do
   match Grant.roleFrom(event.given("role")) do
     Just(role) => setRole(event.user, event.tab, event.given("user").as(UserId), role)
     None => unchanged(event.tab)
   end
 end
-foul on("member-remove", event, _) = removeMember(event.user, event.tab, event.given("user").as(UserId), event.bus)
-foul on(_, event, _) = unchanged(event.tab)
+foul on(MemberRemove, event, _) = removeMember(event.user, event.tab, event.given("user").as(UserId), event.bus)
 
 private do
   # Takes somebody out of an organization, and every way back in with them:

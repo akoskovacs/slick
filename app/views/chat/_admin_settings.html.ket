@@ -1,7 +1,7 @@
 ---
 params: [registration?: Bool, organizations?: Bool]
 ---
-<form data-live="server-configure" data-live-quiet>
+<form data-live="<%= ServerConfigure.event %>" data-live-quiet>
   <section class="settings-section">
     <h3>Who can make an account</h3>
     <fieldset class="access" aria-label="Who can make an account">

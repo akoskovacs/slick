@@ -5,6 +5,7 @@ module App.Live.Teams
 
 using Metro.Validation, only: [rules, validates, present, sized]
 using Metro.Live.Socket, only: [unchanged, changed]
+using App.Live.Action
 using App.Live.Outcome, only: [Outcome, refused, failed]
 using App.Live.Event, only: [Event]
 using App.Live.Tab, only: [Tab]
@@ -119,18 +120,16 @@ foul removeMember(user, tab, id) do
   end
 end
 
-# What this part answers, of the events config/live.kex routes to it, by
-# their whole names; any other does nothing.
-on : String -> Event -> Outcome
-foul on("team-open", event) = open(event.user, event.tab, event.given("id").as(TeamId))
-foul on("team-close", event) = unchanged(Tab { ...event.tab.closed, team: "".as(TeamId) })
-foul on("team-create", event) = create(event.user, event.tab, event.typed("name"), event.typed("description"), event.typed("handle").lowerCase)
-foul on("team-update", event) = update(event.user, event.tab, event.typed("name"), event.typed("description"))
-foul on("team-join", event) = addMembers(event.user, event.tab, [event.user.id])
-foul on("team-add", event) = addMembers(event.user, event.tab, event.picked("person").map { |id| id.as(UserId) })
-foul on("team-leave", event) = removeMember(event.user, event.tab, event.user.id)
-foul on("team-remove", event) = removeMember(event.user, event.tab, event.given("user").as(UserId))
-foul on(_, event) = unchanged(event.tab)
+# What this part answers: every action of its type (App.Live.Action).
+on : TeamAction -> Event -> Outcome
+foul on(TeamOpen, event) = open(event.user, event.tab, event.given("id").as(TeamId))
+foul on(TeamClose, event) = unchanged(Tab { ...event.tab.closed, team: "".as(TeamId) })
+foul on(TeamCreate, event) = create(event.user, event.tab, event.typed("name"), event.typed("description"), event.typed("handle").lowerCase)
+foul on(TeamUpdate, event) = update(event.user, event.tab, event.typed("name"), event.typed("description"))
+foul on(TeamJoin, event) = addMembers(event.user, event.tab, [event.user.id])
+foul on(TeamAdd, event) = addMembers(event.user, event.tab, event.picked("person").map { |id| id.as(UserId) })
+foul on(TeamLeave, event) = removeMember(event.user, event.tab, event.user.id)
+foul on(TeamRemove, event) = removeMember(event.user, event.tab, event.given("user").as(UserId))
 
 private do
   # The team the tab has open, if it is one of the tab's organization.

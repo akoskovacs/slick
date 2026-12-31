@@ -1,6 +1,7 @@
 # A team, open beside the conversation.
 module App.Views.Chat.Teams
 
+using App.Live.Action
 using App.Live.Tab, only: [Tab]
 using App.Models.User, only: [User]
 using App.Views.Chat.Page, only: [Sidebar]
@@ -56,10 +57,10 @@ let pane(tab, user, sidebar) do
           [matePartial(Mate {
             key: person.id.as(String),
             caption: person.id == user.id then "${person.shown} (you)" else person.shown,
-            action: "profile-open",
+            action: ProfileOpen.event,
             subject: "user",
             badged: person.bot? then "BOT" else "",
-            removal: sidebar.administrator then "team-remove" else "",
+            removal: sidebar.administrator then TeamRemove.event else "",
             removing: "Take ${person.shown} out of the team"
           })]
         end.or([])
@@ -70,7 +71,7 @@ let pane(tab, user, sidebar) do
           matePartial(Mate {
             key: channel.id.as(String),
             caption: channelName(channel),
-            action: "conversation-open",
+            action: ConversationOpen.event,
             subject: "id"
           })
         end

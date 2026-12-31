@@ -4,7 +4,7 @@ params: [card: Card]
 <aside class="profile" aria-label="Profile of <%= card.caption %>">
   <header class="heading thread-head">
     <h1>Profile</h1>
-    <button type="button" class="quiet" data-event="profile-close" title="Close profile">✕</button>
+    <button type="button" class="quiet" data-event="<%= ProfileClose.event %>" title="Close profile">✕</button>
   </header>
   <div class="profile-body">
     <span class="portrait tint-<%= card.tint %>" aria-hidden="true"><%= card.initial %></span>
@@ -31,11 +31,11 @@ params: [card: Card]
     <% end %>
     <div class="actions">
     <% if card.own? %>
-      <button type="button" data-event="dialog-open" data-dialog="profile">Edit profile</button>
-      <button type="button" data-event="dialog-open" data-dialog="status">Set a status…</button>
+      <button type="button" data-event="<%= DialogOpen.event %>" data-dialog="profile">Edit profile</button>
+      <button type="button" data-event="<%= DialogOpen.event %>" data-dialog="status">Set a status…</button>
     <% else %>
       <button type="button" class="primary"
-        data-event="direct-open" data-user="<%= card.key %>">Message</button>
+        data-event="<%= DirectOpen.event %>" data-user="<%= card.key %>">Message</button>
     <% end %>
     </div>
     <dl class="details">
@@ -62,7 +62,7 @@ params: [card: Card]
       <% else %>
         <dd>
           <button type="button" class="link"
-            data-event="profile-open" data-user="<%= card.keeperKey %>"><%= card.keeper %></button>
+            data-event="<%= ProfileOpen.event %>" data-user="<%= card.keeperKey %>"><%= card.keeper %></button>
         </dd>
       <% end %>
     <% end %>

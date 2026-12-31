@@ -3,6 +3,7 @@
 # there.
 module App.Views.Chat.Bots
 
+using App.Live.Action
 using App.Models.User, only: [User]
 using App.Views.Chat.Page, only: [Machine, Sidebar]
 

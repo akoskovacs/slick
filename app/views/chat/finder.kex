@@ -4,6 +4,7 @@
 # not see.
 module App.Views.Chat.Finder
 
+using App.Live.Action
 using App.Models.Conversation, only: [Conversation]
 using App.Models.User, only: [User]
 using App.Views.Chat.Names, only: [channelName, gathered, counted]
@@ -73,7 +74,7 @@ private do
       let unread = sidebar.unread.people.get(person.id).or(0)
       let here? = !person.bot? && person.id != me.id && sidebar.online.contains?(person.id)
       Hit {
-        action: "direct-open",
+        action: DirectOpen.event,
         subject: "user",
         key: person.id.as(String),
         caption: person.id == me.id then "${person.shown} (you)" else person.shown,
@@ -119,7 +120,7 @@ private do
 
   let conversationHit(conversation: Conversation, caption: String, unread: Integer) -> Hit do
     Hit {
-      action: "conversation-open",
+      action: ConversationOpen.event,
       subject: "id",
       key: conversation.id.as(String),
       caption: caption,
@@ -132,7 +133,7 @@ private do
   let teams(sidebar: Sidebar) -> [Hit] do
     sidebar.teams.map do |team|
       Hit {
-        action: "team-open",
+        action: TeamOpen.event,
         subject: "id",
         key: team.id.as(String),
         caption: "@${team.handle}",
@@ -147,7 +148,7 @@ private do
       .reject { |each| each.id == sidebar.organization.id }
       .map do |each|
         Hit {
-          action: "organization-switch",
+          action: OrganizationSwitch.event,
           subject: "id",
           key: each.id.as(String),
           caption: each.name,
