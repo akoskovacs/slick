@@ -1,0 +1,11 @@
+---
+params: [facts: [Fact]]
+---
+<p class="hint">What this server is running. Say so when you report a problem.</p>
+<div class="admin-card">
+  <dl class="about-server">
+    <% facts.map do |fact| %>
+      <div><dt><%= fact.caption %></dt><dd><%= fact.worth %></dd></div>
+    <% end %>
+  </dl>
+</div>

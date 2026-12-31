@@ -68,7 +68,8 @@ client-side application: the browser shows markup and sends events.
   of the conversation. An organization's administrators have its people and
   invitation link, teams, channels and bots there. A server administrator
   also has every account — suspending, restoring, editing its profile, a new
-  password, naming other administrators — every bot, and the settings. These say who can make an
+  password, naming other administrators — every bot, the settings, and what the server is
+  running: the versions, and the commit it was started from. These say who can make an
   account and who can create an organization: unless changed, people with an
   invitation link, and server administrators. The first account and the first
   organization of a new server are anyone's, and the first account is its

@@ -4,9 +4,10 @@ module App.Views.Chat.Administration
 
 using App.Live.Tab, only: [
   Tab, Section, NoSection, PeopleSection, TeamsSection, ChannelsSection,
-  BotsSection, AccountsSection, ServerBotsSection, SettingsSection
+  BotsSection, AccountsSection, ServerBotsSection, SettingsSection, AboutSection
 ]
 using App.Models.Grant, as: Grant
+using App.Services.About, only: [Fact]
 using App.Models.User, only: [User]
 using App.Views.Chat.Bots, only: [robots]
 using App.Views.Chat.Names, only: [channelName, dated]
@@ -52,6 +53,7 @@ let botsPartial = Template.html(Kex.embed("_admin_bots.html.ket"))
 let accountsPartial = Template.html(Kex.embed("_admin_accounts.html.ket"))
 let machinesPartial = Template.html(Kex.embed("_admin_machines.html.ket"))
 let settingsPartial = Template.html(Kex.embed("_admin_settings.html.ket"))
+let aboutPartial = Template.html(Kex.embed("_admin_about.html.ket"))
 
 # The section a tab has open, under the tabs beside it. A server
 # administrator picks what the tabs are for first: the organization, or the
@@ -67,7 +69,8 @@ let pane(tab: Tab, me: User, sidebar: Sidebar) -> String do
   let server = doors([
     (AccountsSection, "accounts", "Accounts"),
     (ServerBotsSection, "server-bots", "All bots"),
-    (SettingsSection, "settings", "Settings")
+    (SettingsSection, "settings", "Settings"),
+    (AboutSection, "about", "About")
   ])
   let everywhere? = server.any?(&.current?)
   let scopes = [
@@ -132,6 +135,7 @@ private do
   let content(SettingsSection, tab, me, sidebar) do
     settingsPartial(sidebar.board.registration?, sidebar.board.organizations?)
   end
+  let content(AboutSection, tab, me, sidebar) = aboutPartial(sidebar.board.facts)
   let content(NoSection, tab, me, sidebar) = ""
 
   let colleague(person: User, sidebar: Sidebar) -> Colleague do
