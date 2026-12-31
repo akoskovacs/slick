@@ -12,7 +12,7 @@ using App.Live.Event, only: [Event]
 using App.Live.Outcome, only: [Outcome, failed]
 using App.Live.Tab, only: [
   Tab, Section, NoSection, PeopleSection, TeamsSection, ChannelsSection,
-  BotsSection, AccountsSection, ServerBotsSection, SettingsSection
+  BotsSection, AccountsSection, ServerBotsSection, SettingsSection, AboutSection
 ]
 using App.Models.Conversation, only: [Conversation]
 using App.Models.Grant, as: Grant
@@ -56,6 +56,7 @@ foul boardOf(user: User, tab: Tab, organization: Organization) -> Board do
       registration?: Settings.anyone?(Settings.Registration),
       organizations?: Settings.anyone?(Settings.OrganizationCreation)
     }
+    AboutSection      => Board { facts: App.Services.About.facts }
     _                 => Board {}
   end
 end
@@ -70,7 +71,7 @@ foul on("administration-search", event) = unchanged(Tab { ...event.tab.closed, s
 foul on(name, event) = event.user.serverAdmin? then administer(name, event) else unchanged(event.tab)
 
 private do
-  let server?(section: Section) -> Bool = [AccountsSection, ServerBotsSection, SettingsSection].contains?(section)
+  let server?(section: Section) -> Bool = [AccountsSection, ServerBotsSection, SettingsSection, AboutSection].contains?(section)
 
   foul open(user: User, tab: Tab, name: String) -> Outcome do
     let opened = Tab {
@@ -95,6 +96,7 @@ private do
   let sectionFrom("accounts") = AccountsSection
   let sectionFrom("server-bots") = ServerBotsSection
   let sectionFrom("settings") = SettingsSection
+  let sectionFrom("about") = AboutSection
   let sectionFrom(_) = NoSection
 
   administer : String -> Event -> Outcome

@@ -78,7 +78,7 @@ describe("The administration") do
       let world = populated()
       let opened = { |who: User, name: String| tabOf(stepped(world, who, world.acme, [("event", "administration-open"), ("section", name)])) }
       let own = ["people", "teams", "channels"]
-      let server = ["accounts", "server-bots", "settings"]
+      let server = ["accounts", "server-bots", "settings", "about"]
       let Ok(_) = DB.Repositories.Grants.grant(Grant.userOnServer(world.eve.id, Grant.Admin))
       own.each do |name|
         Assert.falsy(opened(world.bob, name).section != NoSection)
@@ -113,6 +113,28 @@ describe("The administration") do
       Assert.truthy(overall.contains?("data-section=\"settings\""))
       Assert.falsy(overall.contains?("data-section=\"channels\""))
     end
+  end
+
+  it("says what the server is running, to its administrators") do
+    with Harmat.Connection = fresh() do
+      let world = administered
+      let about = Tab { ...world.acme, section: App.Live.Tab.AboutSection }
+      let page = shown(world, world.ada, about)
+      ["Slick", "Commit", "Kex", "Erlang/OTP", "Metro", "Harmat"].each { |name| Assert.truthy(page.contains?("<dt>${name}</dt>")) }
+      Assert.truthy(page.contains?("<dd>${Kex.VERSION.number}</dd>"))
+      Assert.truthy(App.Services.About.facts.all? { |fact| fact.caption == "Commit" || fact.worth.chars.any?(&.digit?) })
+      Assert.falsy(shown(world, world.bob, about).contains?("<dt>Kex</dt>"))
+    end
+  end
+
+  it("notes the commit it starts from once, and shows a whole one short") do
+    let before = ENV.get(App.Services.About.COMMIT, "")
+    ENV.set(App.Services.About.COMMIT, "0123456789abcdef0123456789abcdef01234567")
+    App.Services.About.noteCommit
+    let commit = App.Services.About.facts.find { |fact| fact.caption == "Commit" }.map(&.worth)
+    Assert.equal(commit, Just("0123456"))
+    ENV.set(App.Services.About.COMMIT, before)
+    Assert.equal(App.Services.About.version("package \"slick\" do\n  version(\"1.2.3\")"), "1.2.3")
   end
 
   it("shows nothing to somebody who names a section themselves, or lost their role") do

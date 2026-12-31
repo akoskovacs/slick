@@ -3,10 +3,14 @@
 # belongs is `DB.Repositories.Attachments`'.
 module App.Controllers.Files
 
+using Metro.Storage, only: [Blob]
 using Metro.WebRequest, only: [WebRequest]
 using App.Controllers.Application, only: [userFor]
 using DB.Repositories.Attachments, as: Attachments
-using App.Models.Attachment, only: [AttachmentId]
+using DB.Repositories.Conversations, as: Conversations
+using DB.Repositories.Messages, as: Messages
+using App.Models.Attachment, only: [Attachment, AttachmentId]
+using App.Models.User, only: [User]
 
 # Keeps a file somebody drops into a conversation. It is theirs alone until
 # the message it goes with is sent: the answer is what the live script
@@ -16,24 +20,53 @@ foul uploaded(request) do
   let user = userFor(request)
   match Metro.Storage.received(request) do
     Error(reason) => return request.json(422, {"error": reason})
-    Ok(blob) => match Attachments.create(user.id, blob) do
-      Ok(file) => return request.json(200, {"file": file.id, "name": file.filename})
+    Ok(blob) => match Attachments.create(user.id, known(blob)) do
+      Ok(file) => do
+        let answer : {String: Any} = {"file": file.id, "name": file.filename, "type": file.contentType, "size": file.byteSize}
+        return request.json(200, answer)
+      end
       Error(reason) => return request.json(500, {"error": reason})
     end
   end
 end
 
 # A file, to somebody who may see it: its uploader before it is sent, and
-# afterwards whoever may read the conversation it was sent into. Anyone
+# afterwards whoever may read the conversation it was sent into — a bot,
+# the message it was sent with (App.Models.User.botMayRead?). Anyone
 # else is told there is no such file.
 fetched : WebRequest -> WebRequest
 foul fetched(request) do
   let user = userFor(request)
   match Attachments.find(request.param("id").or("").as(AttachmentId)) do
     Ok(Just(file)) => do
-      return request.plain(404, "Not Found") if !file.availableTo?(user.id)
+      return request.plain(404, "Not Found") if !file.availableTo?(user) || !readable?(user, file)
       return Metro.Storage.served(request, file.blob)
     end
     _ => return request.plain(404, "Not Found")
+  end
+end
+
+private do
+  # What a file is by its name, when whoever sent it does not say: Kex's own
+  # HTTP client calls everything it sends "application/octet-stream".
+  let known(blob: Blob) -> Blob do
+    return blob if blob.contentType != "application/octet-stream"
+
+    let named = Metro.Static.mimeType(blob.filename).split(";").first.or(blob.contentType)
+    Blob { ...blob, contentType: named }
+  end
+
+  # Whether a bot may read the message a file was sent with; people, and
+  # whoever sent it, always may.
+  foul readable?(user: User, file: Attachment) -> Bool do
+    return true if !user.bot? || file.userId == user.id
+
+    match (Conversations.find(file.conversationId), Messages.find(file.messageId)) do
+      (Ok(Just(conversation)), Ok(Just(message))) => do
+        let root = message.parentId.empty? then message.id else message.parentId
+        return user.botMayRead?(conversation, root)
+      end
+      _ => return false
+    end
   end
 end

@@ -22,6 +22,7 @@ type Section = NoSection
              | AccountsSection
              | ServerBotsSection
              | SettingsSection
+             | AboutSection
 
 record Tab do
   # The organization the tab is in, by id; "" is the first one its person

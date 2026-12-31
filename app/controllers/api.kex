@@ -7,6 +7,8 @@
 #   GET  /api/events?after=<cursor>                    a WebSocket: what the
 #                                                      bot may see happening,
 #                                                      told as it happens
+#   POST /api/files                                    the bytes of a file
+#   GET  /api/files/:id
 #   GET  /api/:organization/channels
 #   GET  /api/:organization/channels/:name/messages?limit=50&after=<sentAt>
 #   GET  /api/:organization/channels/:name/messages?thread=<message id>
@@ -43,6 +45,12 @@
 #
 # and every message read back carries both: "body" and "blocks".
 #
+# A file is uploaded first — `POST /api/files`, the bytes as the body, its
+# name in `X-Filename` and its type in `Content-Type` — and goes with a
+# message that names it: {"body": "…", "files": ["<id>"]}, where the body
+# may be left out. Every message read back lists its files, and `GET
+# /api/files/<id>` gives the bytes of one the bot may read.
+#
 # A form in a message is answered by using it, and an answer is not a
 # message: it is kept with the message that asked. `answers` gives a bot
 # the answers to the forms it asked itself — who answered, in which
@@ -68,6 +76,7 @@ using App.Models.Command, only: [Command]
 using App.Models.Command, as: Command
 using App.Models.Conversation, only: [Conversation]
 using App.Models.Answer, only: [Answer]
+using App.Models.Attachment, only: [Attachment, AttachmentId]
 using App.Models.Invocation, only: [Invocation]
 using App.Models.Message, only: [Message, MessageId]
 using App.Models.Message, as: Message
@@ -76,6 +85,7 @@ using App.Models.User, only: [User]
 using DB.Repositories.Conversations, as: Conversations
 using DB.Repositories.Messages, as: Messages
 using DB.Repositories.Answers, as: Answers
+using DB.Repositories.Attachments, as: Attachments
 using DB.Repositories.Users, as: Users
 
 # The most messages one request is given.
@@ -263,7 +273,8 @@ foul history(request) do
   let since = request.query("after").or("0").to(Integer).or(0)
   let people : [User] = Users.everyone.or([])
   let found : [Message] = Messages.latest(conversation.id, limit).or([])
-  let listed : [Any] = found.filter { |message| message.sentAt > since }.map { |message| described(message, people) }
+  let files : [Attachment] = Attachments.inConversation(conversation.id).or([])
+  let listed : [Any] = found.filter { |message| message.sentAt > since }.map { |message| described(message, people, files) }
   return request.json(listed)
 rescue |error|
   return error
@@ -281,8 +292,15 @@ foul posted(request) do
   if bot.bot? && conversation.botsForbidden?
     return failed(request, 403, "Bots may not write in this conversation.")
   end
+  let files = request.list("files").map { |id| "${id}".as(AttachmentId) }.uniq
+  let ready : [Attachment] = files.empty? then [] else Attachments.findAll(files).or([]).filter { |file| file.userId == bot.id && !file.sent? }
+  if ready.count != files.count || files.count > App.Live.Messages.PENDING
+    return failed(request, 422, "Not sent: files are at most ${App.Live.Messages.PENDING}, uploaded by this bot and not sent before.")
+  end
   let event = thread.empty? then "message-send" else "message-reply"
-  let (_, changed) = App.Live.Chat.handled(liveFor(request), eventsFor(request), statusesFor(request), userFor(request), tab, [("event", Just(event)), ("body", Just(body))])
+  let holding = thread.empty? then Tab { ...tab, pending: files } else tab
+  let entries = [("event", Just(event)), ("body", Just(body))] + files.map { |id| ("file", Just(id.as(String))) }
+  let (_, changed) = App.Live.Chat.handled(liveFor(request), eventsFor(request), statusesFor(request), userFor(request), holding, entries)
   return failed(request, 422, "Not sent: a message needs a body of at most ${Message.LONGEST} characters, and a thread has to be a message of this conversation.") if !changed
 
   hubFor(request).changed("api", "everyone")
@@ -290,7 +308,7 @@ foul posted(request) do
   let inChannel : [Message] = Messages.latest(conversation.id, 1).or([])
   let inThread : [Message] = Messages.replies(tab.thread).or([])
   let newest = thread.empty? then inChannel else inThread.reverse.take(1)
-  let answer : {String: Any} = newest.first.map { |message| described(message, people) }.or({})
+  let answer : {String: Any} = newest.first.map { |message| described(message, people, Attachments.inConversation(conversation.id).or([])) }.or({})
   return request.json(201, answer)
 rescue |error|
   return error
@@ -438,7 +456,8 @@ foul unfolded(conversation: Conversation, rootId: MessageId) -> [Any] do
 
         let people : [User] = Users.everyone.or([])
         let replies : [Message] = Messages.replies(root.id).or([])
-        let listed : [Any] = ([root] + replies).map { |message| described(message, people) }
+        let files : [Attachment] = Attachments.inConversation(conversation.id).or([])
+        let listed : [Any] = ([root] + replies).map { |message| described(message, people, files) }
         return listed
       end
       _ => return []
@@ -484,8 +503,15 @@ foul unfolded(conversation: Conversation, rootId: MessageId) -> [Any] do
     end
   end
 
-  described : Message -> [User] -> {String: Any}
-  let described(message, people) do
+  # A message as the API tells it; `files` are the conversation's.
+  let described(message: Message, people: [User], files: [Attachment]) -> {String: Any} do
+    let sent : [Any] = files
+      .filter { |file| file.messageId == message.id }
+      .reverse
+      .map do |file|
+        let entry : {String: Any} = {"id": file.id, "name": file.filename, "type": file.contentType, "size": file.byteSize}
+        entry
+      end
     let author = people.find { |person| person.id == message.userId }
     {
       "id": message.id,
@@ -494,6 +520,7 @@ foul unfolded(conversation: Conversation, rootId: MessageId) -> [Any] do
       "bot": author.map(&.bot?).or(false),
       "body": message.body,
       "blocks": App.Helpers.RichText.described(message.body),
+      "files": sent,
       "sentAt": message.sentAt,
       "sentOn": "${DateTime.fromEpochSeconds(message.sentAt / 1000)}",
       "thread": message.parentId,

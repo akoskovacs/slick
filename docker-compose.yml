@@ -10,6 +10,8 @@
 #   POSTGRES_PASSWORD   replaces the password below — do that anywhere but
 #                       your own machine
 #   KEX_IMAGE           the Kex toolchain image the application is built on
+#   SLICK_COMMIT        the commit being built, for the administration to show,
+#                       e.g. SLICK_COMMIT=$(git rev-parse HEAD)
 #   GITHUB_TOKEN        fetches dependencies that are in private repositories,
 #                       e.g. GITHUB_TOKEN=$(gh auth token) docker compose build
 services:
@@ -32,6 +34,7 @@ services:
       context: .
       args:
         KEX_IMAGE: ${KEX_IMAGE:-ghcr.io/kexhq/kex:0.4.1}
+        SLICK_COMMIT: ${SLICK_COMMIT:-}
       secrets:
         - github_token
     depends_on:

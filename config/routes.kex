@@ -64,6 +64,8 @@ foul connect(hub: Server<Hub>, events: Server<Bus>, statuses: Server<Presence>, 
     scope "/api", via: [:application, :bots] do
       get("/me", ~whoami)
       put("/commands", ~commandsDeclared)
+      post("/files", ~uploaded)
+      get("/files/:id", ~fetched)
       get("/:organization/channels", ~channelList)
       get("/:organization/channels/:name/messages", ~history)
       post("/:organization/channels/:name/messages", ~posted)

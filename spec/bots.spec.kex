@@ -338,3 +338,64 @@ describe("What a bot is writing") do
     end
   end
 end
+
+describe("A bot's files") do
+  # What a bot asks of the API, by its token.
+  let asked = { |site: Metro.Router.Router, method: String, path: String, token: String, headers: [(String, String)], body: String|
+    site.call(Metro.WebRequest.build(method, path, [("Authorization", "Bearer ${token}")] + headers, body))
+  }
+  let told = { |answer: Metro.WebRequest.WebRequest| answer.payload.to(String).or("") }
+  let idIn = { |answer: String, field: String| answer.split("\"${field}\":\"").at(1).or("").split("\"").first.or("") }
+  let JSONED = [("Content-Type", "application/json")]
+
+  it("go with a message or a reply, once, and are read back with it") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let Ok((bot, token)) = world.ada.buildBot("".as(App.Models.Organization.OrganizationId), "scribe")
+      stepped(world, world.ada, world.acme, [("event", "bot-add"), ("id", bot.id.as(String))])
+      with Metro.Storage = Metro.Storage.inMemory do
+        let site = Config.Routes.connect(Process.spawn(Metro.Live.Hub.Hub {}), Process.spawn(App.Live.Events.Bus {}), world.statuses, [])
+        let upload = { |name: String| idIn(told(asked(site, "POST", "/api/files", token, [("Content-Type", "text/plain"), ("X-Filename", name)], "what it says")), "file") }
+        let messages = "/api/acmecorp/channels/general/messages"
+        let first = upload("notes.txt")
+        let sent = asked(site, "POST", messages, token, JSONED, "{\"files\":[\"${first}\"]}")
+        Assert.equal(sent.code, 201)
+        Assert.truthy(told(sent).contains?("\"name\":\"notes.txt\""))
+        Assert.truthy(shown(world, world.bob, world.acme).contains?("href=\"/files/${first}\""))
+        Assert.equal(told(asked(site, "GET", "/api/files/${first}", token, [], "")), "what it says")
+        # Kex's HTTP client says of nothing what it is: its name does.
+        let picture = asked(site, "POST", "/api/files", token, [("Content-Type", "application/octet-stream"), ("X-Filename", "a.png")], "x")
+        Assert.truthy(told(picture).contains?("\"type\":\"image/png\""))
+        # Once, and only its own.
+        Assert.equal(asked(site, "POST", messages, token, JSONED, "{\"body\":\"again\",\"files\":[\"${first}\"]}").code, 422)
+
+        let second = upload("more.txt")
+        let replied = asked(site, "POST", messages, token, JSONED, "{\"thread\":\"${said(world, world.ada, "A thread")}\",\"body\":\"Here\",\"files\":[\"${second}\"]}")
+        Assert.equal(replied.code, 201)
+        Assert.truthy(told(replied).contains?("\"name\":\"more.txt\""))
+      end
+    end
+  end
+
+  it("are read only with a message the bot may read") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      let Ok((bot, token)) = world.ada.buildBot("".as(App.Models.Organization.OrganizationId), "scribe")
+      stepped(world, world.ada, world.acme, [("event", "bot-add"), ("id", bot.id.as(String))])
+      with Metro.Storage = Metro.Storage.inMemory do
+        let site = Config.Routes.connect(Process.spawn(Metro.Live.Hub.Hub {}), Process.spawn(App.Live.Events.Bus {}), world.statuses, [])
+        let given = do |words: String|
+          let blob = Metro.Storage.Blob { key: Metro.Id.generate(prefix: "f"), filename: "a.txt", contentType: "text/plain", byteSize: 1, checksum: "" }
+          let Ok(_) = Metro.Storage.put(blob.key, "x".to(Binary).or(Binary.empty), "text/plain")
+          let Ok(file) = DB.Repositories.Attachments.create(world.ada.id, blob)
+          let before = asked(site, "GET", "/api/files/${file.id}", token, [], "").code
+          stepped(world, world.ada, Tab { ...world.acme, pending: [file.id] }, [("event", "message-send"), ("body", words)])
+          (before, asked(site, "GET", "/api/files/${file.id}", token, [], "").code)
+        end
+        # A channel its bots read by mentions, as they are made.
+        Assert.equal(given("Not for a bot"), (404, 404))
+        Assert.equal(given("@scribe look at this"), (404, 200))
+      end
+    end
+  end
+end

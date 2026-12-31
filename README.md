@@ -32,7 +32,8 @@ client-side application: the browser shows markup and sends events.
   on its conversation until the thread is opened.
 - **Files.** Drop files anywhere on a conversation, paste them, or pick them
   with 📎: they wait in the message box and go with the next message, with
-  or without words. Pictures show in the message; everything sent into a
+  or without words. Pictures show in the message, and open in a viewer
+  that zooms and turns to the ones before and after; everything sent into a
   conversation is in its **Files** tab, with previews of pictures and the
   start of text files. A file is only ever served to who may read where it
   was sent. They are kept by `Metro.Storage`, in `storage/` unless set.
@@ -69,7 +70,8 @@ client-side application: the browser shows markup and sends events.
   invitation link, teams, channels and bots there. Everybody else has
   their own bots there, from the ⚙ beside Bots. A server administrator
   also has every account — suspending, restoring, editing its profile, a new
-  password, naming other administrators — every bot, and the settings. These say who can make an
+  password, naming other administrators — every bot, the settings, and what the server is
+  running: the versions, and the commit it was started from. These say who can make an
   account and who can create an organization: unless changed, people with an
   invitation link, and server administrators. The first account and the first
   organization of a new server are anyone's, and the first account is its
@@ -250,6 +252,8 @@ curl -H "Authorization: Bearer slick_bot_…" http://127.0.0.1:4000/api/me
 | `GET /api/:organization/channels/:name/messages` | the newest messages, oldest first; `?limit=`, `?after=<sentAt>` |
 | `GET /api/:organization/channels/:name/messages?thread=<id>` | one thread: the message and its replies |
 | `POST /api/:organization/channels/:name/messages` | say something: `{"body": "…"}`, with `"thread": "<id>"` to reply |
+| `POST /api/files` | upload a file: the bytes as the body, `X-Filename` and `Content-Type` as headers; its id goes in a message's `"files": ["<id>"]` |
+| `GET /api/files/:id` | the bytes of a file of a message the bot may read: each message lists its `files` |
 | `POST /api/:organization/channels/:name/reactions` | `{"message": "<id>", "emoji": "🎉"}` |
 | `POST /api/:organization/channels/:name/status` | what the bot is doing: `{"text": "Thinking", "seconds": 30}` |
 | `GET /api/:organization/dm` | the private chats the bot has |
