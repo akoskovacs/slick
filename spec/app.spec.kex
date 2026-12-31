@@ -92,7 +92,7 @@ describe("Slick") do
     Assert.truthy(poll.contains?("data-event=\"message-answer\" data-form=\"0\" data-label=\"Deploy to\" data-message=\"m1\" data-value=\"staging\""))
     let form = "Please say:\n[?] Where: here | there\n[?] Notes"
     let asked = App.Helpers.RichText.shown(form, "m2", [])
-    Assert.truthy(asked.contains?("<p>Please say:</p><form class=\"asking-form\" data-live=\"answer\""))
+    Assert.truthy(asked.contains?("<p>Please say:</p><form class=\"asking-form\" data-live=\"message-answer\""))
     Assert.truthy(asked.contains?("name=\"message\" type=\"hidden\" value=\"m2\"") && asked.contains?("name=\"form\" type=\"hidden\" value=\"1\""))
     Assert.truthy(asked.contains?("<select name=\"f0\"><option>here</option><option>there</option></select>"))
     Assert.truthy(asked.contains?("<span>Notes</span><input autocomplete=\"off\" maxlength=\"500\" name=\"f1\""))
