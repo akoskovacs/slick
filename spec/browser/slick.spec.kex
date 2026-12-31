@@ -407,6 +407,23 @@ describe("Slick in a browser, answering a question") do
       end
     end
   end
+
+  it("sends a form that asks several things, and shows what was answered") do
+    withSlickServer(true) do |fixture|
+      Shakespeare.withPage(fixture.options) do |page|
+        signIn(page, fixture.base, "bob@example.com").try
+        openChannel(page, "questions").try
+        page.locator(".pane .composer textarea[name=body]").fill("[?] Where: here | there\n[?] Notes").try
+        page.locator(".pane .composer button.send").click().try
+        page.locator(".pane .asking-form input[name=f1]").fill("after lunch").try
+        page.locator(".pane .asking-form button.primary").click().try
+        Shakespeare.expect(page.locator(".pane .responses .response")).toContainText("after lunch")
+        page.reload().try
+        Shakespeare.expect(page.locator(".pane .responses .response")).toContainText("after lunch")
+        Ok(())
+      end
+    end
+  end
 end
 
 describe("Slick in a browser, two people at once") do

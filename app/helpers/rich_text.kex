@@ -295,7 +295,7 @@ private do
     let send = Html.button(key.empty? then {"type": "submit", "class": "primary", "disabled": ""} else {"type": "submit", "class": "primary"}) do
       Html.text("Send")
     end
-    Html.form({"class": "asking-form", "data-live": "answer", "data-live-quiet": "", "data-live-reset": "", "data-live-keep": ""}) do
+    Html.form({"class": "asking-form", "data-live": "message-answer", "data-live-quiet": "", "data-live-reset": "", "data-live-keep": ""}) do
       ...(hidden + inputs + [send])
     end
   end
