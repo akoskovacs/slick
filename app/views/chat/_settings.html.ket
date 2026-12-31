@@ -1,7 +1,7 @@
 ---
 params: [organization: String, public?: Bool, botAccess: String, teams: String]
 ---
-  <form class="settings" data-live="channel-configure" data-live-quiet>
+  <form class="settings" data-live="<%= ChannelConfigure.event %>" data-live-quiet>
     <div class="settings-intro">
       <h2>Channel settings</h2>
       <p class="hint">Manage access and how apps participate in this channel.</p>
@@ -28,7 +28,7 @@ params: [organization: String, public?: Bool, botAccess: String, teams: String]
       </select>
     </section>
     <div class="actions settings-actions">
-      <button type="button" data-event="view-messages">Cancel</button>
+      <button type="button" data-event="<%= ViewMessages.event %>">Cancel</button>
       <button type="submit" class="primary">Save changes</button>
     </div>
   </form>

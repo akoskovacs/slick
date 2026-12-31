@@ -6,7 +6,7 @@ params: [who: String, emblem: String, saying: String, set?: Bool, mine: String, 
   <% if mine.empty? %>
     <span></span>
   <% else %>
-    <button type="button" class="search" data-event="dialog-open" data-dialog="finder" title="Ctrl+K or ⌘K">Find people, channels and teams</button>
+    <button type="button" class="search" data-event="<%= DialogOpen.event %>" data-dialog="finder" title="Ctrl+K or ⌘K">Find people, channels and teams</button>
   <% end %>
   <span class="who">
     <span id="status" class="status" data-state="connecting" data-live-keep>Connecting…</span>
@@ -15,14 +15,14 @@ params: [who: String, emblem: String, saying: String, set?: Bool, mine: String, 
       <div class="menu-items">
         <p class="menu-status"><%= saying %></p>
         <% if !mine.empty? %>
-          <button type="button" data-event="profile-open" data-user="<%= mine %>">Profile</button>
+          <button type="button" data-event="<%= ProfileOpen.event %>" data-user="<%= mine %>">Profile</button>
         <% end %>
-        <button type="button" data-event="dialog-open" data-dialog="status"><% if set? %>Change your status…<% else %>Set a status…<% end %></button>
+        <button type="button" data-event="<%= DialogOpen.event %>" data-dialog="status"><% if set? %>Change your status…<% else %>Set a status…<% end %></button>
         <% if set? %>
-          <button type="button" data-event="status-clear">Clear status</button>
+          <button type="button" data-event="<%= StatusClear.event %>">Clear status</button>
         <% end %>
         <% if administrator? %>
-          <button type="button" data-event="administration-open" data-section="people">Administration</button>
+          <button type="button" data-event="<%= AdministrationOpen.event %>" data-section="people">Administration</button>
         <% end %>
         <a href="/password">Change password</a>
         <form method="post" action="/signout"><button type="submit">Sign out</button></form>

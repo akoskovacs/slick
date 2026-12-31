@@ -31,6 +31,7 @@
 # The API gives and takes the same blocks as JSON (`described`, `composed`).
 module App.Helpers.RichText
 
+using App.Live.Action
 using Metro.Html, as: Html
 using App.Models.Emoji, as: Emoji
 
@@ -295,7 +296,7 @@ private do
     let send = Html.button(key.empty? then {"type": "submit", "class": "primary", "disabled": ""} else {"type": "submit", "class": "primary"}) do
       Html.text("Send")
     end
-    Html.form({"class": "asking-form", "data-live": "message-answer", "data-live-quiet": "", "data-live-reset": "", "data-live-keep": ""}) do
+    Html.form({"class": "asking-form", "data-live": MessageAnswer.event, "data-live-quiet": "", "data-live-reset": "", "data-live-keep": ""}) do
       ...(hidden + inputs + [send])
     end
   end
@@ -337,7 +338,7 @@ private do
   # One option of a choice, as the button that answers with it.
   offered : String -> Integer -> String -> String -> Html.Node
   let offered(key, index, label, option) do
-    let atts = {"type": "button", "class": "option", "data-event": "message-answer", "data-message": key, "data-form": "${index}", "data-label": label, "data-value": option}
+    let atts = {"type": "button", "class": "option", "data-event": MessageAnswer.event, "data-message": key, "data-form": "${index}", "data-label": label, "data-value": option}
     Html.button(key.empty? then atts.put("disabled", "") else atts) do
       ...inline(option)
     end

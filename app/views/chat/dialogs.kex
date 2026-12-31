@@ -3,6 +3,7 @@
 # adding people, a status, and one's own details.
 module App.Views.Chat.Dialogs
 
+using App.Live.Action
 using App.Live.Tab, only: [
   Tab, Dialog, StatusDialog, ProfileDialog, ChannelDialog,
   PromoteDialog, GroupDialog, AdmitDialog, TeamDialog, TeamEditDialog,
@@ -60,12 +61,12 @@ private do
   let shown(FinderDialog, tab, sidebar, me, conversation) = App.Views.Chat.Finder.pane(tab.finding, me, sidebar)
 
   let shown(ProfileDialog, tab, sidebar, me, conversation) do
-    return details(tab, me, "Edit your profile", "What people see when they open your profile.", "profile-update")
+    return details(tab, me, "Edit your profile", "What people see when they open your profile.", ProfileUpdate.event)
   end
 
   let shown(AccountDialog, tab, sidebar, me, conversation) do
     return sidebar.board.editing
-      .map { |person| details(tab, person, "Edit the profile of ${person.shown}", "What people see when they open it, in every organization they are in.", "account-update") }
+      .map { |person| details(tab, person, "Edit the profile of ${person.shown}", "What people see when they open it, in every organization they are in.", AccountUpdate.event) }
       .or("")
   end
 
@@ -78,7 +79,7 @@ private do
     return channelPartial(
       "Create a channel",
       "A name of lower-case letters, digits and dashes.",
-      "channel-create",
+      ChannelCreate.event,
       sidebar.organization.name,
       owners.join(""),
       tab.dialogProblem,
@@ -92,7 +93,7 @@ private do
       "Make it a channel",
       "Everyone in this chat stays in it, with everything said so far. " +
         "A channel everyone can read shows them all of it, too.",
-      "group-promote",
+      GroupPromote.event,
       sidebar.organization.name,
       "",
       tab.dialogProblem,
@@ -106,7 +107,7 @@ private do
     return peoplePartial(
       "Start a group chat",
       "Everyone you pick, and you: only you can read it. Pick one person for a private chat.",
-      "group-create",
+      GroupCreate.event,
       picks(others),
       tab.dialogProblem,
       "Start"
@@ -121,7 +122,7 @@ private do
     return peoplePartial(
       "Add people to ${named}",
       "They can read everything said in it, and write in it.",
-      "channel-add",
+      ChannelAdd.event,
       picks(outside),
       tab.dialogProblem,
       "Add"
@@ -132,7 +133,7 @@ private do
     return teamFormPartial(
       "Create a team",
       "People mentioned all at once, who can own channels. You are in it to start with.",
-      "team-create",
+      TeamCreate.event,
       "",
       "",
       "",
@@ -147,7 +148,7 @@ private do
       Just(team) => return teamFormPartial(
         "Edit @${team.handle}",
         "Its handle stays: it is how it was mentioned so far.",
-        "team-update",
+        TeamUpdate.event,
         team.name,
         team.handle,
         team.description,
@@ -163,7 +164,7 @@ private do
     return dialogPartial(
       "Create an organization",
       "Its own channels and people, apart from every other.",
-      "organization-create",
+      OrganizationCreate.event,
       "name",
       "Acme",
       tab.dialogProblem,
@@ -215,7 +216,7 @@ private do
   preset : String -> String -> String
   let preset(glyph, words) do
     [
-      "<button type=\"button\" data-event=\"status-set\"",
+      "<button type=\"button\" data-event=\"${StatusSet.event}\"",
       " data-emoji=\"${glyph}\" data-text=\"${words}\">",
       "${glyph} ${words}</button>"
     ].join("")

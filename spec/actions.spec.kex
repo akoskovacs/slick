@@ -1,0 +1,69 @@
+# What a tab can ask of Slick (App.Live.Action), where the compiler cannot
+# look: the text the browser sends, and what Metro's live.js calls things.
+using App.Live.Action
+using App.Live.Tab, only: [Tab]
+using Spec.Support, only: [stepped, fresh, populated]
+
+# Every event of one type of action, as the browser sends it.
+let events(kind: Type<T>) -> [String] = kind.constructorValues.map { |name| name.replace("_", "-") }
+
+# The files of these folders, by path.
+foul pages(folders: [String]) -> [String] = folders.into do |folder|
+  FS.Directory.list(folder).or([]).filter { |file| file.contains?(".") }.map { |file| "${folder}/${file}" }
+end
+
+describe("App.Live.Action") do
+  it("is sent as text, and read back as what it was") do
+    Assert.equal(MessageAnswer.event, "message-answer")
+    Assert.equal(InviteLinkCreate.event, "invite-link-create")
+    Assert.equal(Typing.event, "typing")
+    Assert.equal(read(Type.of(MessageSend), "message-answer"), Ok(MessageAnswer))
+    Assert.truthy(read(Type.of(MessageSend), "answer").error?)
+    Assert.truthy(read(Type.of(MessageSend), "team-open").error?)
+  end
+
+  it("has the events Metro's live.js sends by itself") do
+    Assert.equal(
+      [Cancel.event, Attention.event, Visit.event, Typing.event, FileAttachFailed.event],
+      ["cancel", "attention", "visit", "typing", "${FileAttach.event}-failed"]
+    )
+  end
+end
+
+describe("Config.Live") do
+  # Events are routed by their first word: were it two parts', the second
+  # would never be asked.
+  it("gives each first word to one part") do
+    let routed = Config.Live.routes([]).handlers.map { |(word, _)| word }
+    Assert.equal(routed, routed.uniq)
+    let accounts = events(Type.of(AccountSuspend)).map { |event| Metro.Live.Socket.resource(event) }.uniq
+    Assert.equal(accounts, ["account", "server"])
+    Assert.truthy(accounts.all? { |word| routed.contains?(word) })
+  end
+
+  it("leaves a tab as it is for an event nothing answers") do
+    with Harmat.Connection = fresh() do
+      let world = populated()
+      ["answer", "message-anser", "refresh", ""].each do |name|
+        Assert.equal(stepped(world, world.ada, Tab {}, [("event", name)]), (Tab {}, false))
+      end
+    end
+  end
+end
+
+describe("The page's markup") do
+  # Written as text, an event's name is not checked by the compiler.
+  it("names no event as text") do
+    let markup = pages(["app/views", "app/views/chat", "app/views/layouts", "app/views/auth", "app/helpers"])
+    Assert.truthy(markup.contains?("app/helpers/rich_text.kex") && markup.contains?("app/views/chat/_team.html.ket"))
+    let written = markup.filter do |path|
+      # As in a template, whether it is one, a string of markup, or the
+      # attributes of an `Html` node.
+      let text = FS.File.read(path).or("").replace("\\\"", "\"").replace("\": \"", "=\"")
+      ["data-event=\"", "data-live=\"", "data-live-change=\"", "data-live-drop=\""].any? do |mark|
+        text.split(mark).drop(1).any? { |rest| rest.chars.first.map(&.letter?).or(false) }
+      end
+    end
+    Assert.equal(written, [])
+  end
+end

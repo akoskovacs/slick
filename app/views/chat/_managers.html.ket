@@ -11,7 +11,7 @@ params: [organization: String, rows: String, candidates: String]
       <ul class="mates"><%== rows %></ul>
     <% end %>
     <% if !candidates.empty? %>
-      <form class="asking add-mate" data-live="channel-appoint" data-live-quiet>
+      <form class="asking add-mate" data-live="<%= ChannelAppoint.event %>" data-live-quiet>
         <select name="person" aria-label="Somebody to manage this channel">
           <%== candidates %>
         </select>

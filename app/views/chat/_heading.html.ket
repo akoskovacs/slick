@@ -4,40 +4,40 @@ params: [title: String, topic: String, channel?: Bool, retitling?: Bool, filing?
 <header class="heading">
   <div class="heading-row">
     <% if direct? %>
-      <h1><button type="button" class="title-button" data-event="profile-open" data-user="<%= profileUser %>"
+      <h1><button type="button" class="title-button" data-event="<%= ProfileOpen.event %>" data-user="<%= profileUser %>"
         title="View profile"><%= title %><span class="chevron" aria-hidden="true">⌄</span></button></h1>
     <% else %>
       <h1><%= title %></h1>
     <% end %>
   </div>
   <% if retitling? %>
-    <form class="topic-form" data-live="topic-set" data-live-quiet>
+    <form class="topic-form" data-live="<%= TopicSet.event %>" data-live-quiet>
       <input name="topic" value="<%= topic %>" maxlength="250" placeholder="What is this channel about?" autocomplete="off">
       <button type="submit" class="primary">Save</button>
-      <button type="button" class="quiet" data-event="cancel">Cancel</button>
+      <button type="button" class="quiet" data-event="<%= Cancel.event %>">Cancel</button>
     </form>
   <% elif channel? %>
     <p class="topic"><% if topic.empty? %>No topic yet<% else %><%= topic %><% end %>
-      <button type="button" class="quiet" data-event="topic-edit">Edit topic</button>
+      <button type="button" class="quiet" data-event="<%= TopicEdit.event %>">Edit topic</button>
     </p>
   <% end %>
   <% if !note.empty? %>
     <p class="topic"><%= note %>
     <% if admitting? %>
-      <button type="button" class="quiet" data-event="dialog-open" data-dialog="admit">Add people</button>
+      <button type="button" class="quiet" data-event="<%= DialogOpen.event %>" data-dialog="admit">Add people</button>
     <% end %>
     <% if promotable? %>
-      <button type="button" class="quiet" data-event="dialog-open" data-dialog="promote">Make it a channel</button>
+      <button type="button" class="quiet" data-event="<%= DialogOpen.event %>" data-dialog="promote">Make it a channel</button>
     <% end %>
     </p>
   <% end %>
     <nav class="views" aria-label="Show">
       <button type="button" class="view<% if !filing? && !setting? %> current<% end %>"
-        aria-pressed="<%= !filing? && !setting? %>" data-event="view-messages">Messages</button>
+        aria-pressed="<%= !filing? && !setting? %>" data-event="<%= ViewMessages.event %>">Messages</button>
       <button type="button" class="view<% if filing? %> current<% end %>"
-        aria-pressed="<%= filing? %>" data-event="view-files">Files<% if !filed.empty? %> <span class="tally"><%= filed %></span><% end %></button>
+        aria-pressed="<%= filing? %>" data-event="<%= ViewFiles.event %>">Files<% if !filed.empty? %> <span class="tally"><%= filed %></span><% end %></button>
       <% if canAdminister %>
-        <button type="button" class="view<% if setting? %> current<% end %>" aria-pressed="<%= setting? %>" data-event="view-settings" title="Conversation settings">Settings</button>
+        <button type="button" class="view<% if setting? %> current<% end %>" aria-pressed="<%= setting? %>" data-event="<%= ViewSettings.event %>" title="Conversation settings">Settings</button>
       <% end %>
     </nav>
 </header>

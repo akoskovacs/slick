@@ -3,6 +3,7 @@
 module App.Live.Addresses
 
 using Metro.Live.Socket, only: [unchanged]
+using App.Live.Action
 using App.Live.Event, only: [Event]
 using App.Live.Outcome, only: [Outcome]
 using App.Live.Tab, only: [Tab]
@@ -42,9 +43,8 @@ foul tabFor(user, location) do
 end
 
 # Going to an address the browser was at: `visit`, from Metro's live.js.
-on : String -> Event -> Outcome
-foul on("visit", event) = unchanged(tabFor(event.user, event.given("path")))
-foul on(_, event) = unchanged(event.tab)
+on : AddressAction -> Event -> Outcome
+foul on(Visit, event) = unchanged(tabFor(event.user, event.given("path")))
 
 private do
   # The tab for the address of a group chat: only one this person is in.

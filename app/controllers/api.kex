@@ -68,6 +68,7 @@
 # could, and tabs that are open see what it writes at once.
 module App.Controllers.Api
 
+using App.Live.Action
 using Metro.WebRequest, only: [WebRequest]
 using Net.HTTP.WebSocket, only: [Connection, TextMessage, CloseMessage]
 using App.Controllers.Application, only: [hubFor, statusesFor, eventsFor, liveFor, userFor]
@@ -296,7 +297,7 @@ foul posted(request) do
   if ready.count != files.count || files.count > App.Live.Messages.PENDING
     return failed(request, 422, "Not sent: files are at most ${App.Live.Messages.PENDING}, uploaded by this bot and not sent before.")
   end
-  let event = thread.empty? then "message-send" else "message-reply"
+  let event = thread.empty? then MessageSend.event else MessageReply.event
   let holding = thread.empty? then Tab { ...tab, pending: files } else tab
   let entries = [("event", Just(event)), ("body", Just(body))] + files.map { |id| ("file", Just(id.as(String))) }
   let (_, changed) = App.Live.Chat.handled(liveFor(request), eventsFor(request), statusesFor(request), userFor(request), holding, entries)
@@ -317,7 +318,7 @@ end
 reacting : WebRequest -> WebRequest
 foul reacting(request) do
   let (tab, _) = placed(request, "").try
-  let fields = [("event", Just("message-react")), ("message", request.field("message")), ("emoji", request.field("emoji"))]
+  let fields = [("event", Just(MessageReact.event)), ("message", request.field("message")), ("emoji", request.field("emoji"))]
   let (_, changed) = App.Live.Chat.handled(liveFor(request), eventsFor(request), statusesFor(request), userFor(request), tab, fields)
   return failed(request, 422, "Not done: the message has to be one of this conversation, and the emoji one of the reactions Slick offers.") if !changed
 

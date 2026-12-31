@@ -4,6 +4,7 @@
 # templates it prints; `<%= %>` escapes what it prints.
 module App.Views.Chat
 
+using App.Live.Action
 using App.Live.Tab, only: [Tab]
 using App.Models.Conversation, only: [Conversation, Channel, Group]
 using App.Models.Conversation, as: Conversation
@@ -55,7 +56,7 @@ let index(tab, user, sidebar, pane) do
   let channelLine = do |channel: Conversation|
     let here = channel.id == shown
     entryPartial(Entry {
-      action: "conversation-open",
+      action: ConversationOpen.event,
       subject: "id",
       key: channel.id.as(String),
       caption: channelName(channel),
@@ -97,7 +98,7 @@ let index(tab, user, sidebar, pane) do
   let groupLines = sidebar.groups.map do |group|
     let here = group.id == shown
     entryPartial(Entry {
-      action: "conversation-open",
+      action: ConversationOpen.event,
       subject: "id",
       key: group.id.as(String),
       caption: gathered(group, user, sidebar.people),
@@ -123,7 +124,7 @@ let index(tab, user, sidebar, pane) do
     .filter { |team| team.includes?(user.id) || busy?(team.id) }
     .map do |team|
       entryPartial(Entry {
-        action: "team-open",
+        action: TeamOpen.event,
         subject: "id",
         key: team.id.as(String),
         caption: "@${team.handle}",

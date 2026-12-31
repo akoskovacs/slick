@@ -9,17 +9,17 @@ params: [headline: String, scopes: [Door], doors: [Door], open: String, secret: 
         <% if !scopes.empty? %>
           <nav class="admin-scopes" aria-label="What to administer">
             <% scopes.map do |door| %>
-              <button type="button" class="view<% if door.current? %> current<% end %>" data-event="administration-open" data-section="<%= door.key %>"<% if door.current? %> aria-current="true"<% end %>><%= door.caption %></button>
+              <button type="button" class="view<% if door.current? %> current<% end %>" data-event="<%= AdministrationOpen.event %>" data-section="<%= door.key %>"<% if door.current? %> aria-current="true"<% end %>><%= door.caption %></button>
             <% end %>
           </nav>
         <% end %>
       </div>
-      <div class="views"><button type="button" class="view" data-event="administration-close" title="Back to the chat">✕</button></div>
+      <div class="views"><button type="button" class="view" data-event="<%= AdministrationClose.event %>" title="Back to the chat">✕</button></div>
     </div>
     <% if !doors.empty? %>
     <nav class="admin-tabs" aria-label="Administration">
       <% doors.map do |door| %>
-        <button type="button" class="view<% if door.current? %> current<% end %>" data-event="administration-open" data-section="<%= door.key %>"<% if door.current? %> aria-current="page"<% end %>><%= door.caption %></button>
+        <button type="button" class="view<% if door.current? %> current<% end %>" data-event="<%= AdministrationOpen.event %>" data-section="<%= door.key %>"<% if door.current? %> aria-current="page"<% end %>><%= door.caption %></button>
       <% end %>
     </nav>
     <% end %>

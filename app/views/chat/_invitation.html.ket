@@ -6,15 +6,15 @@ params: [organization: String, path: String, message: String]
   <% if path.empty? %>
     <p class="hint">Anybody with the link can make an account and join <%= organization %>. Copy it, and send it to as many people as you like.</p>
     <div class="actions">
-      <button type="button" class="send" data-event="invite-link-create">Create a link</button>
+      <button type="button" class="send" data-event="<%= InviteLinkCreate.event %>">Create a link</button>
     </div>
   <% else %>
     <p class="hint">Send this to everybody you want in <%= organization %>. Anybody with the link can join.</p>
     <textarea readonly rows="7" aria-label="Invitation"><%= message %></textarea>
     <div class="actions">
       <button type="button" class="send" data-copy>Copy</button>
-      <button type="button" class="quiet" data-event="invite-link-create" title="The link above stops working">New link</button>
-      <button type="button" class="quiet" data-event="invite-link-revoke">Turn off</button>
+      <button type="button" class="quiet" data-event="<%= InviteLinkCreate.event %>" title="The link above stops working">New link</button>
+      <button type="button" class="quiet" data-event="<%= InviteLinkRevoke.event %>">Turn off</button>
     </div>
   <% end %>
 </section>

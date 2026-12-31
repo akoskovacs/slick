@@ -3,6 +3,7 @@
 # in.
 module App.Views.Chat.Conversation
 
+using App.Live.Action
 using App.Live.Tab, only: [Tab]
 using App.Models.Conversation, only: [Conversation, PrivateChat, Group]
 using App.Models.Emoji, as: Emoji
@@ -81,7 +82,7 @@ let pane(
         .map { |file| queuedPartial(enclosed(file, room.people, "")) }
         .join("")
       let composer = composerPartial(
-        "message-send",
+        MessageSend.event,
         "message-box",
         open.solo? then "Jot something down…" else "Message ${title}",
         picked("#message-box"),
@@ -116,7 +117,7 @@ let pane(
         ].join("")
       end
       return [
-        "<section class=\"pane\" data-live-drop=\"file-attach\">",
+        "<section class=\"pane\" data-live-drop=\"${FileAttach.event}\">",
         heading,
         shown,
         setting then "" else composer,
@@ -154,9 +155,9 @@ private do
       matePartial(Mate {
         key: person.id.as(String),
         caption: person.id == room.viewer.id then "${person.shown} (you)" else person.shown,
-        action: "profile-open",
+        action: ProfileOpen.event,
         subject: "user",
-        removal: "channel-dismiss",
+        removal: ChannelDismiss.event,
         removing: "Take ${person.shown} off the managers"
       })
     end

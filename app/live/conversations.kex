@@ -7,6 +7,7 @@ using App.Models.Conversation, only: [Conversation, ConversationId, Conversation
 using App.Models.Conversation, as: Conversation
 using Metro.Validation, only: [rules, validates, present, sized, passing]
 using Metro.Live.Socket, only: [unchanged, changed]
+using App.Live.Action
 using App.Live.Outcome, only: [Outcome, refused, failed]
 using App.Live.Event, only: [Event]
 using App.Live.Tab, only: [Tab]
@@ -244,12 +245,11 @@ foul dismiss(user: User, tab: Tab, id: UserId) -> Outcome do
   end
 end
 
-# What this part answers, of the events config/live.kex routes to it, by
-# their whole names; any other does nothing.
-on : String -> Event -> Outcome
-foul on("conversation-open", event) = open(event.user, event.tab, event.given("id").as(ConversationId))
-foul on("direct-open", event) = openDirect(event.user, event.tab, event.given("user").as(UserId))
-foul on("channel-create", event) do
+# What this part answers: every action of its type (App.Live.Action).
+on : ConversationAction -> Event -> Outcome
+foul on(ConversationOpen, event) = open(event.user, event.tab, event.given("id").as(ConversationId))
+foul on(DirectOpen, event) = openDirect(event.user, event.tab, event.given("user").as(UserId))
+foul on(ChannelCreate, event) do
   let access = event.given("access")
   let selected = access.empty? then Just(Conversation.Public) else Conversation.accessFrom(access)
   match selected do
@@ -257,11 +257,11 @@ foul on("channel-create", event) do
     None => refused(event.tab, App.Live.Tab.ChannelDialog, "Pick who may read the channel.")
   end
 end
-foul on("channel-add", event) = addPeople(event.user, event.tab, event.picked("person").map { |id| id.as(UserId) })
-foul on("channel-settings", event) = openSettings(event.user, event.tab, event.given("id").as(ConversationId))
-foul on("channel-appoint", event) = appoint(event.user, event.tab, event.given("person").as(UserId))
-foul on("channel-dismiss", event) = dismiss(event.user, event.tab, event.given("user").as(UserId))
-foul on("channel-configure", event) do
+foul on(ChannelAdd, event) = addPeople(event.user, event.tab, event.picked("person").map { |id| id.as(UserId) })
+foul on(ChannelSettings, event) = openSettings(event.user, event.tab, event.given("id").as(ConversationId))
+foul on(ChannelAppoint, event) = appoint(event.user, event.tab, event.given("person").as(UserId))
+foul on(ChannelDismiss, event) = dismiss(event.user, event.tab, event.given("user").as(UserId))
+foul on(ChannelConfigure, event) do
   match Conversation.accessFrom(event.given("access")) do
     None => unchanged(inSettings(event.tab, "Pick who may read it."))
     Just(access) => match Conversation.botAccessFrom(event.given("bot-access")) do
@@ -270,8 +270,8 @@ foul on("channel-configure", event) do
     end
   end
 end
-foul on("group-create", event) = createGroup(event.user, event.tab, event.picked("person").map { |id| id.as(UserId) })
-foul on("group-promote", event) do
+foul on(GroupCreate, event) = createGroup(event.user, event.tab, event.picked("person").map { |id| id.as(UserId) })
+foul on(GroupPromote, event) do
   let access = event.given("access")
   let selected = access.empty? then Just(Conversation.Private) else Conversation.accessFrom(access)
   match selected do
@@ -279,9 +279,8 @@ foul on("group-promote", event) do
     None => refused(event.tab, App.Live.Tab.PromoteDialog, "Pick who may read the channel.")
   end
 end
-foul on("topic-edit", event) = unchanged(Tab { ...event.tab.closed, retitling?: true })
-foul on("topic-set", event) = setTopic(event.user, event.tab, event.typed("topic"))
-foul on(_, event) = unchanged(event.tab)
+foul on(TopicEdit, event) = unchanged(Tab { ...event.tab.closed, retitling?: true })
+foul on(TopicSet, event) = setTopic(event.user, event.tab, event.typed("topic"))
 
 private do
   # Does `work` on the channel the tab shows, for somebody who manages it.

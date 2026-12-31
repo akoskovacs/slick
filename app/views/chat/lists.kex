@@ -2,6 +2,7 @@
 # group chats, people and teams of the one the tab is in.
 module App.Views.Chat.Lists
 
+using App.Live.Action
 using App.Live.Unread, only: [Unread]
 using App.Models.Conversation, only: [Conversation]
 using App.Models.Draft, only: [Draft]
@@ -60,7 +61,7 @@ let personEntry(
     .map { |open| open.direct? && open.counterpart(user.id) == person.id }
     .or(false)
   Entry {
-    action: "direct-open",
+    action: DirectOpen.event,
     subject: "user",
       key: person.id.as(String),
     caption: person.shown,

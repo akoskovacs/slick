@@ -4,7 +4,7 @@ params: [crew: Crew, mates: String, rooms: String, candidates: String]
 <aside class="profile team" aria-label="Team @<%= crew.handle %>">
   <header class="heading thread-head">
     <h1>Team</h1>
-    <button type="button" class="quiet" data-event="team-close" title="Close team">✕</button>
+    <button type="button" class="quiet" data-event="<%= TeamClose.event %>" title="Close team">✕</button>
   </header>
   <div class="profile-body">
     <h2>@<%= crew.handle %></h2>
@@ -14,18 +14,18 @@ params: [crew: Crew, mates: String, rooms: String, candidates: String]
     <% end %>
     <div class="actions">
       <% if crew.mine? %>
-        <button type="button" data-event="team-leave">Leave</button>
+        <button type="button" data-event="<%= TeamLeave.event %>">Leave</button>
       <% elif crew.manager? %>
-        <button type="button" class="primary" data-event="team-join">Join</button>
+        <button type="button" class="primary" data-event="<%= TeamJoin.event %>">Join</button>
       <% end %>
       <% if crew.manager? %>
-        <button type="button" data-event="dialog-open" data-dialog="team-edit">Edit team</button>
+        <button type="button" data-event="<%= DialogOpen.event %>" data-dialog="team-edit">Edit team</button>
       <% end %>
     </div>
     <h3>Members</h3>
     <ul class="mates"><%== mates %></ul>
     <% if crew.manager? && !candidates.empty? %>
-      <form class="asking add-mate" data-live="team-add" data-live-quiet>
+      <form class="asking add-mate" data-live="<%= TeamAdd.event %>" data-live-quiet>
         <select name="person" aria-label="Somebody to add">
           <%== candidates %>
         </select>

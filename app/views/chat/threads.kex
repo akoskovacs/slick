@@ -2,6 +2,7 @@
 # replies, and a box to reply in.
 module App.Views.Chat.Threads
 
+using App.Live.Action
 using App.Models.Message, only: [Message, MessageId]
 using App.Views.Chat.Names, only: [tallied]
 using App.Views.Chat.Messages, only: [Room, bubble, woven, writings]
@@ -24,7 +25,7 @@ let pane(room: Room, thread: [Message], writing: [Note], unsent: String) -> Stri
   let followups = woven(room, thread.drop(1), uses, "".as(App.Models.Ids.UserId), 0, true)
   let summary = followups.empty? then "No replies yet" else tallied(followups.count)
   let composer = composerPartial(
-    "message-reply",
+    MessageReply.event,
     "reply-box",
     "Reply…",
     picked("#reply-box"),
